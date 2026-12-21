@@ -1,0 +1,10 @@
+exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+# is the library effective, what does a clean run look like, how many calls does it make?
+W = newdir('n00'); src, dst, log = W + '/src', W + '/dst', W + '/log'; R = random.Random(1)
+p = put(src, 'a.txt', b'hello\n' * 10); setx(p, 'com.example.note', b'note'); os.utime(p, (1.7e9, 1.7e9))
+put(src, 'b/one.mov', R.randbytes(300_000)); put(src, 'b/big.mov', R.randbytes(40 * MB + 17)); os.symlink('../a.txt', src + '/b/link'); os.makedirs(src + '/empty')
+put(src, '.Trashes/501/gone.mov', R.randbytes(1000))
+roots = dict(src=src, dst=dst, log=log)
+r = run(copy_args(src, dst, log), env_for(roots=roots, log=W + '/fx.log', trace=True))
+print(brief(r), '%.2f s' % r.secs); print(compare(src, dst)); print(problems(log)); print(tree(dst))
+L = lines(W + '/fx.log'); print(len(L)); print('\n'.join(L[:90])); print('...'); print('\n'.join(L[-45:]))

@@ -1,0 +1,63 @@
+see 先别往这块盘里存东西 | 30
+rest 1
+pic 01_danger
+click 看看是怎么错的
+rest 3
+pic 01_wrong
+click 技术细节
+see 分界 | 5
+click 技术细节
+rest 1
+not 分界 | 5
+click 开始体检
+see 能救出来 | 90
+rest 1
+pic 02_result
+click 拷到另一块盘
+see 拷到哪块盘 | 10
+click 返回
+see 能救出来 | 10
+click 拷到另一块盘
+see 拷到哪块盘 | 10
+rest 1
+pic 03_where
+click 新盘
+rest 1
+click 开始拷
+see 逐个核对过 | 240
+rest 1
+pic 04_done
+click 换格式
+see 抹掉之前，再看一眼 | 10
+rest 1
+pic 05_look
+click 再看一眼
+see 这块盘以后接哪些电脑 | 120
+rest 1
+pic 06_format
+click 也接 Windows
+see 分区 | 5
+rest 1
+pic 07_windows
+click 只接 Mac
+see APFS | 5
+click 第 1 步，体检
+see 能救出来 | 10
+click 第 2 步，拷出来
+see 逐个核对过 | 10
+click 第 3 步，换格式
+see 这块盘以后接哪些电脑 | 10
+click 修视频
+see 修打不开的视频 | 10
+rest 1
+pic 08_video
+click 检查文件
+see 看看文件是不是都完好 | 10
+rest 1
+pic 09_files
+click 新盘
+see 不受影响 | 10
+rest 1
+pic 10_other
+click 素材盘
+see 这块盘以后接哪些电脑 | 10

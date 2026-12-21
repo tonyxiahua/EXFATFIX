@@ -1,0 +1,29 @@
+# a file that cannot be read in the middle: the copy says so, its list opens and closes, and reading it from the disk itself (the spot can be read by then) mends it (DISK: drop)
+see 先别往这块盘里存东西 | 30
+run echo "bad Volumes/素材盘/Day05/a.mov 0 4096" >> "$VM_FAULTS"
+click 开始体检
+see 能救出来 | 90
+click 12 个 Mac 看不到
+rest 1
+see Win0 | 5
+pic 1_names
+click 拷到另一块盘
+see 拷到哪块盘 | 10
+click 新盘
+rest 1
+click 开始拷
+see 在访达中显示 | 300
+rest 1
+say
+pic 2_holes
+click 看问题清单
+see 不完整：有一段读不出 | 10
+rest 1
+click 好
+see 在访达中显示 | 10
+run grep -v bad "$VM_FAULTS" > "$VM_FAULTS.new"; cat "$VM_FAULTS.new" > "$VM_FAULTS"
+click 读出来
+see 都拷好了 | 120
+rest 1
+pic 3_after
+say

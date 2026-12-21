@@ -22,13 +22,17 @@ macOS 自带的 exFAT 驱动，在大于 16 TiB 的分区上会把**文件夹内
 
 没有装进任何人的“应用程序”文件夹的是 1.4；原作者机器上装的还是 1.2.1（**1.2.1 的拷贝有已知缺陷，不要用它拷盘**，见 5.3）。
 
+仓库里有、但要知道的：
+
+- `VideoTools/bin/`（untrunc、framecheck，各约 27 MB，Apple 芯片 + Intel）和 `VideoTools/source/`（FFmpeg、untrunc 的源码包和改动）：已经编好放进来，`scripts/build_app.sh` 可以直接用。重新编用 `scripts/build_video_tools.sh`。
+- `Tests/stress_copy/`（拷贝的破坏性测试）和 `Tests/pages/`（新界面的页面测试）：**原样搬来，没有整理**，路径写死在原作者的工作盘上，各有一份 README。
+- 打包好的应用在 GitHub 的 Release 里，是从这个仓库重新打包的。
+
 仓库里没有的东西，和原因：
 
-- 打包好的 `.dmg` / `.zip`：现有的 1.4 包里有一处个案文件名（已在源码里去掉），要从这个仓库重新打包。
-- `VideoTools/bin/`（untrunc、framecheck）和 FFmpeg、untrunc 的源码包：64 MB。用 `scripts/build_video_tools.sh` 重新编，说明在 `docs/PROJECT_GUIDE.md` 第 3 节。**没有它们，`scripts/build_app.sh` 会停下，自检的“修视频”部分也跑不全。**
 - 界面截图（106 MB）和动效演示：只带了规范 `design/设计与动效规范.md`。
 - 抢救现场的原始脚本、日志、报告：里面是个人的文件夹名和文件名，不公开。整理过的通用版在 `Toolbox/`。
-- “把每一步都弄坏”的拷贝测试、新界面的页面测试（两套加起来约 1,000 个脚本）：路径写死、没整理，留在原作者的工作盘上。见第 6 节待办 T5。
+- 两套测试的测试数据（约 53 GB，由脚本现造）和 9 个含个案文件名的辅助文件。
 
 ## 3. 做完的（Done）
 
@@ -172,8 +176,8 @@ macOS 自带的 exFAT 驱动，在大于 16 TiB 的分区上会把**文件夹内
 | T2 | 独立检查 1.4 的“可以换格式” | 第 4.2 节。**在有人真的照软件的话去格式化之前做** |
 | T3 | 真机走一遍 | 从没有人用真的坏盘把软件从头点到尾，包括输密码的窗口。Intel 那一半也没在 Intel 机器上跑过 |
 | T4 | 用真的驱动复现 | `make_test_image.py --mode live`：装载测试映像，让 Mac 自己在 16 TiB 之后建文件夹，再体检；以及 `check --flush` 在真的 exFAT 目标上。做的时候不要接着别的大 exFAT 盘：所有 exFAT 盘共用同一个系统进程 |
-| T5 | 把两套测试整理进仓库 | 拷贝的破坏性测试、新界面的页面测试。现在路径写死，在原作者工作盘上 |
-| T6 | 重新打包并发布 | 从这个仓库打包（先编 `VideoTools/bin`），跑完整自检，再做 Release。没有 Developer ID，别的 Mac 第一次打开要在“隐私与安全性”里点“仍要打开” |
+| T5 | 整理两套测试 | `Tests/stress_copy/`、`Tests/pages/` 已在仓库里，但路径写死、没法直接在别的机器上跑。要改成用环境变量 |
+| T6 | 签名和公证 | Release 里的包是临时签名（没有 Developer ID），别的 Mac 第一次打开要在“隐私与安全性”里点“仍要打开”。有 Developer ID 后改用它签名并公证 |
 | T7 | SOP 跟上版本 | `docs/SOP.md` 是 1.4 的；1.4.1 改了视频修复的说法之后要同步，附录 C 的数字要用最终版程序重新得到 |
 | T8 | 定许可证 | 仓库现在没有 LICENSE 文件。软件里带的 untrunc 是 GPL-2.0，FFmpeg 是 LGPL-2.1；发布二进制时必须带上它们的源码和改动（`build_app.sh` 已经这么做）。**自己这部分代码用什么许可，要仓库主人决定** |
 | T9 | 工具箱的生成脚本 | `Toolbox/` 是由一个生成脚本从现场脚本整理出来的，那个脚本不在仓库里。这次直接改了 `Toolbox/scripts/merge_skiplist.py` 和 `tools.json` 各一处（去掉个案文件名）。以后重新生成时要把这处改动带上 |
@@ -187,7 +191,7 @@ swift build -c release --product exfat-doctor
 .build/release/exfat-doctor selftest --work /tmp/st --json /tmp/st.json
 ```
 
-“修视频”部分需要 untrunc 和 framecheck（`--helpers 文件夹`）；没有的话，那一部分里用到它们的项目会失败，其余三部分不受影响。工作文件夹要在 APFS 上（自检要建一个 16 TiB 的稀疏文件，实际只占几百 MB）。
+“修视频”部分要用 untrunc 和 framecheck：加上 `--helpers VideoTools/bin`。工作文件夹要在 APFS 上（自检要建一个 16 TiB 的稀疏文件，实际只占几百 MB）。
 
 然后按这个顺序读：`docs/SOP.md` → `docs/DESIGN_copy_verify.md` → `docs/DESIGN_app_steps.md` → `docs/review_1.3_video/fix_decisions.md`。
 

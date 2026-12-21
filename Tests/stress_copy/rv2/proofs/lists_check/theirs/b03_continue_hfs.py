@@ -1,0 +1,25 @@
+exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+# a copy made by one tool and gone on with by 1.2.2, nothing changed in between
+d = newdir('b03', BASE)
+src = d + '/src'
+small_tree(src)
+def tools():
+    yield '1.2.1', lambda s, t, l: old(s, t, l)
+    yield '1.2.1 nov', lambda s, t, l: old(s, t, l, verify=False)
+    yield 'py1', lambda s, t, l: py(PY1, s, t, l, ['--xattrs'])
+    yield 'py2', lambda s, t, l: py(PY2, s, t, l, ['--xattrs'])
+    yield '1.2.2', lambda s, t, l: new(s, t, l)
+for name, f in tools():
+    k = name.replace(' ', '_')
+    dst, log = '%s/dst_%s' % (d, k), '%s/log_%s' % (d, k)
+    os.makedirs(log)
+    r0 = f(src, dst, log)
+    print('==', name, 'first: rc', r0.rc, r0.err[-200:], 'compare', compare(src, dst)[:5])
+    v = check(dst, log)
+    print('   verify alone by 1.2.2: rc', v.rc, v.out.strip()[-300:], v.err.strip()[-300:])
+    r = new(src, dst, log)
+    print('   1.2.2:', brief(r)); print('   ', [m for m in r.logs() if 'going through' not in m and 'same physical' not in m])
+    print('    truth', truth(src, dst, log, r), 'extra', extra(src, dst)[:5], 'problems', [p for p in probs(log) if p[0] != 'same_disk'])
+    v = check(dst, log); print('   verify alone: rc', v.rc, v.out.strip()[-200:])
+    r = new(src, dst, log); print('   again:', brief(r), truth(src, dst, log, r))
+print(d)

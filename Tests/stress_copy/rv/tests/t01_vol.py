@@ -1,0 +1,7 @@
+exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+W = place('t01', True); rnd = random.Random(1)
+v = Vol(W + '/small.img'); a = rnd.randbytes(100_000); b = rnd.randbytes(70_000)
+v.root(v.file('a.mov', a), v.folder('Shoot', v.file('b.mov', b, chain=True) + ent('empty.txt')))
+v.done(); r = go(['check', W + '/small.img', '--json', W + '/s.json']); say(r.rc, r.out, r.err); j = json.loads(rd(W + '/s.json')); say({k: j[k] for k in ('totals', 'consistency', 'walkProblems', 'unreadFolders', 'unclaimedBytes', 'volumeLabel', 'clusterSize')})
+r = go(['extract', W + '/small.img', W + '/out', '--log', W + '/log', '--path', 'Shoot', '--path', 'a.mov']); say(r.rc, r.out); say(tree(W + '/out'), rd(W + '/out/a.mov') == a, rd(W + '/out/Shoot/b.mov') == b)
+v = Vol(W + '/big.img', size=2 ** 44 + (64 << 30), cs=4 << 20); v.root(v.file('a.mov', a)); v.done(); t = time.time(); r = go(['check', W + '/big.img', '--json', W + '/b.json']); say(r.rc, r.out, '%.1f s' % (time.time() - t)); say(os.stat(W + '/big.img').st_blocks * 512, 'bytes really used by the big image'); say(W)

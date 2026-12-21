@@ -1,0 +1,28 @@
+exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/c.py').read())
+d = newdir('a01', SCR)
+src, dst, log = d + '/src', d + '/dst', d + '/log'
+put(src, 'a/one.txt', b'one')
+put(src, 'a/two.txt', b'two' * 1000)
+put(src, 'b/tab\there.txt', b'x')
+put(src, 'b/line\nend.txt', b'xy')
+put(src, 'b/back\\slash.txt', b'xyz')
+put(src, 'b/back\\tslash.txt', b'xyzz')
+put(src, 'éè.txt', b'acc')
+put(src, 'big.bin', os.urandom(33 * MB))
+os.makedirs(src + '/empty')
+os.symlink('a/one.txt', src + '/link')
+for exe in (EXE,):
+    r = run(copy_args(src, dst, log), env=dict(os.environ), exe=exe)
+    print(brief(r)); print(r.logs())
+    print(compare(src, dst)); 
+    for l in lines(log + '/copy.manifest.tsv'): print(repr(l))
+    for l in lines(log + '/copy.problems.tsv'): print(repr(l))
+    print(result(log)); print(get(log + '/copy.source.json')); print(get(log + '/copy.place.json'))
+    for l in lines(log + '/copy_verify.verified.tsv'): print(repr(l))
+    print(get(log + '/copy_verify.place.json'), get(log + '/copy_verify.state.json'))
+    print(sorted(os.listdir(log)))
+log2, dst2 = d + '/log121', d + '/dst121'
+r = run(copy_args(src, dst2, log2), env=dict(os.environ), exe=OLD)
+print(brief(r)); print(r.logs())
+for n in sorted(os.listdir(log2)): print('---', n); print(get(log2 + '/' + n).decode('utf-8', 'replace')[:1500])
+print(d)

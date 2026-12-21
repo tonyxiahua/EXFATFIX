@@ -1,0 +1,256 @@
+Changes of exFAT 硬盘医生 to untrunc v1-80844ce (https://github.com/anthwlock/untrunc, GPL-2.0), 2026-12-12:
+1. it stops, and says so, when a video cannot be read to its end or the new one not be written;
+2. it reads the sequence parameter set of H.264 videos right (it began one byte too early, and did not know the High profiles), and knows from it where a picture ends;
+3. it says where a long stretch of the video is blank.
+
+--- a/src/file.h
++++ b/src/file.h
+@@ -69,6 +69,7 @@
+ 
+ protected:
+ 	size_t fillBuffer(off_t location);
++	size_t readFile(uchar* dest, size_t n);  // exFAT Doctor, 2026-12-12
+ 	uchar* buffer_;
+ 	off_t size_;
+ 	FILE* file_ = nullptr;
+@@ -91,12 +92,15 @@
+ 	int writeChar(const uchar *source, size_t n);
+ 	int writeChar(const char *source, size_t n);
+ 	int write(std::vector<uchar> &v);
++	void finish();  // exFAT Doctor, 2026-12-12
++	void put(const void* source, size_t n);  // exFAT Doctor, 2026-12-12
+ 
+ 	void copyRange(FileRead& fin, size_t a, size_t b);
+ 	void copyN(FileRead& fin, size_t start_off, size_t n);
+ 
+ protected:
+ 	FILE *file_;
++	std::string filename_;  // exFAT Doctor, 2026-12-12
+ };
+ 
+ bool isdir(const std::string& path);
+--- a/src/file.cpp
++++ b/src/file.cpp
+@@ -56,9 +56,24 @@
+ 	if (!isRegularFile(fileno(file_))) throw("not a regular file: " + filename);
+ 
+ 	buffer_ = (uchar*) malloc(buf_size_);
+-	fread(buffer_, 1, buf_size_, file_);
++	readFile(buffer_, buf_size_);
+ }
+ 
++// Changed for exFAT Doctor, 2026-12-12: nobody looked at what fread() returned.  When the disk was gone, or a part of it
++// could not be read, what the buffer had held before went on into the repaired video, or the video just ended there, and
++// the program said that all was well.  Now it stops: every byte up to the end of the file has to come.
++size_t FileRead::readFile(uchar* dest, size_t n) {
++	off_t at = ftello(file_);
++	errno = 0;
++	size_t got = fread(dest, 1, n, file_);
++	if (got < n && at + (off_t)got < size_) {
++		int e = errno;
++		throw "Error: could not read '" + filename_ + "' at " + to_string(at + (off_t)got) + ": "
++		      + string(ferror(file_) && e ? strerror(e) : "the file is shorter than before");
++	}
++	return got;
++}
++
+ void FileRead::seek(off_t p) {
+ 	if (p < buf_begin_ || p >= buf_begin_ + buf_size_){
+ 		fillBuffer(p);
+@@ -86,12 +101,12 @@
+ 	buf_off_ = 0;
+ 	if (avail < 0 || avail >= buf_size_) {
+ 		fseeko(file_, location, SEEK_SET);
+-		int n = fread(buffer_, 1, buf_size_, file_);
++		int n = readFile(buffer_, buf_size_);
+ 		return n;
+ 	}else if (avail > 0) {
+ 		memmove(buffer_, buffer_+buf_loc, buf_size_-buf_loc);
+ 	}
+-	int n = fread(buffer_+avail, 1, buf_size_-avail, file_);
++	int n = readFile(buffer_+avail, buf_size_-avail);
+ 	return n;
+ }
+ 
+@@ -107,7 +122,7 @@
+ 		total -= avail;
+ 		buf_off_ = buf_size_;
+ 		if (total >= to_uint(buf_size_)){
+-			size_t x = fread(dest+nread, 1, total, file_);
++			size_t x = readFile(dest+nread, total);
+ 			nread += x;
+ 			fillBuffer(ftello(file_));
+ 		} else {
+@@ -210,8 +225,28 @@
+ 	file_ = my_open(filename.c_str(), "wb");
+ 	if(!file_)
+ 		throw "Could not create file '" + filename + "': " + strerror(errno);
++	filename_ = filename;
+ }
+ 
++// Changed for exFAT Doctor, 2026-12-12: nobody looked at what fwrite() and fclose() returned.
++void FileWrite::put(const void* source, size_t n) {
++	errno = 0;
++	if (fwrite(source, 1, n, file_) != n)
++		throw "Error: could not write '" + filename_ + "': " + string(errno ? strerror(errno) : "write error");
++}
++
++// Has everything arrived on the disk?
++void FileWrite::finish() {
++	if (!file_) return;
++	bool failed = ferror(file_) != 0;
++	errno = 0;
++	if (fflush(file_) != 0 || fsync(fileno(file_)) != 0) failed = true;
++	int e = errno;
++	if (fclose(file_) != 0) { failed = true; if (!e) e = errno; }
++	file_ = nullptr;
++	if (failed) throw "Error: could not write '" + filename_ + "': " + string(e ? strerror(e) : "write error");
++}
++
+ FileWrite::~FileWrite() {
+ 	if(file_) fclose(file_);
+ }
+@@ -222,28 +257,28 @@
+ 
+ int FileWrite::writeInt(int n) {
+ 	n = swap32(n);
+-	fwrite(&n, sizeof(int), 1, file_);
++	put(&n, sizeof(int));
+ 	return 4;
+ }
+ 
+ int FileWrite::writeInt64(int64_t n) {
+ 	n = swap64(n);
+-	fwrite(&n, sizeof(n), 1, file_);
++	put(&n, sizeof(n));
+ 	return 8;
+ }
+ 
+ int FileWrite::writeChar(const char *source, size_t n) {
+-	fwrite(source, 1, n, file_);
++	put(source, n);
+ 	return n;
+ }
+ 
+ int FileWrite::writeChar(const uchar *source, size_t n) {
+-	fwrite(source, 1, n, file_);
++	put(source, n);
+ 	return n;
+ }
+ 
+ int FileWrite::write(vector<uchar> &v) {
+-	fwrite(&*v.begin(), 1, v.size(), file_);
++	put(v.data(), v.size());
+ 	return v.size();
+ }
+ 
+@@ -255,7 +290,7 @@
+ 		cout << n << string(15, ' ') << '\r';
+ 		auto to_read = min(buff_sz, n);
+ 		auto p = fin.getPtr2(to_read);
+-		assert(to_read == fwrite(p, 1, to_read, file_));
++		put(p, to_read);  // exFAT Doctor, 2026-12-12: was an assert()
+ 		n -= to_read;
+ 	}
+ }
+--- a/src/mp4.cpp
++++ b/src/mp4.cpp
+@@ -115,6 +115,7 @@
+ 		try {
+ 			atom->parse(file);
+ 		} catch (string e) {
++			if (e.rfind("Error: could not read", 0) == 0) throw;  // exFAT Doctor, 2026-12-12
+ 			logg(W, "failed decoding atom: ", e, "\n");
+ 			break;
+ 		}
+@@ -566,6 +567,7 @@
+ 		ftyp->write(file);
+ 	moov->write(file);
+ 	mdat->write(file);
++	file.finish();  // exFAT Doctor, 2026-12-12
+ }
+ 
+ string Mp4::getOutputSuffix() {
+@@ -2035,6 +2037,8 @@
+ 		dbgg("chkOffset ", skipped);
+ 		chkExcludeOverlap(orig_off, skipped);
+ 		addToExclude(orig_off, skipped);
++		// Added for exFAT Doctor, 2026-12-12: what was in a long blank stretch is lost, and nobody was told
++		if (skipped >= 1<<20) logg(I, "blank: ", skipped, " bytes at ", toAbsOff(orig_off), r ? "" : " (up to the end)", "\n");
+ 	}
+ 	if (!r) {  // at end
+ 		pushBackLastChunk();
+--- a/src/hvc1/picture_order.cpp
++++ b/src/hvc1/picture_order.cpp
+@@ -174,6 +174,7 @@
+ 		logg(I, "reconstructed HEVC composition offsets from picture order (", sample, " frames)\n");
+ 	}
+ 	catch (const string& error) {
++		if (error.rfind("Error: could not read", 0) == 0) throw;  // exFAT Doctor, 2026-12-12
+ 		logg(W, error, "; keeping reference composition offsets\n");
+ 	}
+ }
+--- a/src/avc1/avc-config.cpp
++++ b/src/avc1/avc-config.cpp
+@@ -58,6 +58,6 @@
+ 		logg(W, "avcC contains more than 1 SPS");
+ 	uint len_sps = readBits(16, start, off);
+ 	logg(V, "len_sps: ", len_sps, '\n');
+-	sps_info_ = new SpsInfo(start);
++	sps_info_ = new SpsInfo(start + 1);  // exFAT Doctor, 2026-12-12: the NAL header comes first (it was taken for the profile)
+ 	return sps_info_->is_ok;
+ }
+--- a/src/avc1/sps-info.cpp
++++ b/src/avc1/sps-info.cpp
+@@ -22,9 +22,34 @@
+ //	printBuffer(pos, 20);
+ 	logg(V, "decoding SPS ...\n");
+ 	int offset = 0;
++	int profile = pos[0];  // exFAT Doctor, 2026-12-12
+ 	pos += 3; // skip 24 bits
+ 	readGolomb(pos, offset); // sps_id
+ 
++	// Changed for exFAT Doctor, 2026-12-12: the High profiles, which nearly every camera uses, have more fields here (H.264,
++	// 7.3.2.1.1).  They were taken for those that follow; so frame_num and pic_order_cnt_lsb of the pictures were read at the
++	// wrong place, and two B pictures in a row could end up in one packet: the second one was lost.
++	for (int p : {100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135}) {
++		if (p != profile) continue;
++		int chroma_format = readGolomb(pos, offset);
++		if (chroma_format == 3) readBits(1, pos, offset); // separate_colour_plane_flag
++		readGolomb(pos, offset); // bit_depth_luma_minus8
++		readGolomb(pos, offset); // bit_depth_chroma_minus8
++		readBits(1, pos, offset); // qpprime_y_zero_transform_bypass_flag
++		if (!readBits(1, pos, offset)) break; // seq_scaling_matrix_present_flag
++		for (int i = 0; i < (chroma_format == 3 ? 12 : 8); i++) {
++			if (!readBits(1, pos, offset)) continue; // seq_scaling_list_present_flag
++			int last = 8, next = 8;
++			for (int j = 0; j < (i < 6 ? 16 : 64); j++) {
++				if (next) {
++					int k = readGolomb(pos, offset);
++					next = (last + (k & 1 ? (k + 1) / 2 : -(k / 2)) + 256) % 256; // delta_scale, se(v)
++				}
++				if (next) last = next;
++			}
++		}
++	}
++
+ 	int log2_max_frame_num_minus4 = readGolomb(pos, offset);
+ 	log2_max_frame_num = log2_max_frame_num_minus4 + 4;
+ 	logg(V, "log2_max_frame_num: ", log2_max_frame_num, '\n');
+--- a/src/avc1/nal-slice.cpp
++++ b/src/avc1/nal-slice.cpp
+@@ -21,6 +21,14 @@
+ 		logg(V, "Different frame number\n");
+ 		return true;
+ 	}
++	// Added for exFAT Doctor, 2026-12-12: the parameters are read right now, so two rules of H.264 can be used.
++	// The other field of an interlaced frame lies in the same packet (7.4.1.2.4 calls it a picture of its own).
++	if(previous_slice.field_pic_flag && field_pic_flag && previous_slice.bottom_pic_flag != bottom_pic_flag) return false;
++	// A picture has every macroblock only once: a slice that begins where the first one began belongs to the next picture.
++	if(previous_slice.first_mb == first_mb) {
++		logg(V, "Same first mb\n");
++		return true;
++	}
+ 	if(previous_slice.pps_id != pps_id) {
+ 		logg(W, "Different pps_id\n");
+ 		return true;

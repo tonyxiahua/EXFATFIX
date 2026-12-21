@@ -1,0 +1,11 @@
+exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+# The same in one single run: the disk drops out after the film was copied; macOS repairs it when it is connected again (the film is cut, its date stays); the copier goes on and goes through the source again.
+W = newdir('n45b', SCR + '/new'); R = random.Random(46); src, dst, log = W + '/src', W + '/dst', W + '/log'; film = R.randbytes(300_000); put(src, 'A/film.mov', film)
+for i in range(30): put(src, 'B/clip%02d.mov' % i, R.randbytes(1000))
+roots = dict(src=src, dst=dst, log=log); t0 = time.time(); p = start(copy_args(src, dst, log), env_for('op=pread,path=/src/B/,err=0,delay=60', 'root=src,path=/src/B/clip15.mov,op=open,stale=0,gone=5,cached=0', roots, W + '/fx.log'))
+while not os.path.exists(dst + '/B/clip14.mov'): time.sleep(0.02)
+time.sleep(1.5); whole = sha(dst + '/A/film.mov') == hashlib.sha256(film).hexdigest()
+with open(src + '/A/film.mov', 'r+b') as f: f.truncate(100_000)
+os.utime(src + '/A/film.mov', (1_700_000_000, 1_700_000_000)); r = finish(p, t0, 60)
+print('while the disk was away: the film in the copy is whole:', whole); print('end:', brief(r), [x for x in problems(log) if x[0] != 'same_disk'], 'result.json', result(log)); print('log:', [m[:150] for m in r.logs()][1:])
+print('film.mov in the copy now: %d bytes; the whole film of 300000 bytes is in the copy as: %s' % (os.stat(dst + '/A/film.mov').st_size, contents(dst).get(hashlib.sha256(film).hexdigest(), 'NOWHERE')))

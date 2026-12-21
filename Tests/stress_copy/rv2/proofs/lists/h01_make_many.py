@@ -1,0 +1,15 @@
+# 300 000 small files: 200 folders with 1000 each, and one folder with 100 000 entries
+import os, sys, time
+root = sys.argv[1]
+assert root.startswith('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/t/')
+t = time.time()
+def make(d, n, name):
+    os.makedirs(d)
+    fd = os.open(d, os.O_RDONLY); os.fchdir(fd)
+    for i in range(n):
+        f = os.open(name % i, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644); os.write(f, b'%d %s' % (i, d[-12:].encode())); os.close(f)
+    os.close(fd)
+for k in range(200): make('%s/Tag_%03d/素材' % (root, k), 1000, 'IMG_%05d_图片.JPG')
+print('200 x 1000', round(time.time() - t, 1), flush=True)
+make(root + '/einOrdner', 100000, 'Frame_%07d.dpx')
+print('1 x 100000', round(time.time() - t, 1), flush=True)

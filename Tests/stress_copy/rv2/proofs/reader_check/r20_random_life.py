@@ -1,0 +1,143 @@
+exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+# Random lives of a source folder and its copy: things happen on the source, the person does things in the copy, runs are disturbed (killed, stopped, errors); at the end undisturbed runs.
+# Checked after every run: nothing of the person's is lost; a complete copy of something that is not on the source any more is not lost; at the end code 0 and everything is there.
+import ctypes, struct, plistlib
+A, B = int(sys.argv[1]), int(sys.argv[2]); VERB = len(sys.argv) > 3 and sys.argv[3] == 'v'; BASEDIR = None if 'hfs' in sys.argv else SCR
+TAG = 'com.apple.metadata:_kMDItemUserTags'
+class AL(ctypes.Structure): _fields_ = [('n', ctypes.c_uint16), ('r', ctypes.c_uint16), ('c', ctypes.c_uint32), ('v', ctypes.c_uint32), ('d', ctypes.c_uint32), ('f', ctypes.c_uint32), ('k', ctypes.c_uint32)]
+def settimes(p, bt, mt):
+    a = AL(5, 0, 0x600, 0, 0, 0, 0); b = struct.pack('qqqq', int(bt), int(bt % 1 * 1e9), int(mt), int(mt % 1 * 1e9))
+    if _libc.setattrlist(os.fsencode(p), ctypes.byref(a), b, len(b), 1) != 0: raise OSError(ctypes.get_errno(), p)
+def unlock(p):
+    s = os.lstat(p)
+    if s.st_flags & stat.UF_IMMUTABLE: os.chflags(p, s.st_flags & ~stat.UF_IMMUTABLE)
+def files(root, partial=False): return [f for f in tree(root) if (partial or 'exfatdoctor_partial' not in f)] if os.path.isdir(root) else []
+def life(seed):
+    R = random.Random(seed); W = newdir('r20/s%d' % seed, BASEDIR); src, dst, log = W + '/src', W + '/dst', W + '/log'; os.makedirs(src); bin = W + '/away'; os.makedirs(bin); roots = dict(src=src, dst=dst, log=log)
+    say = []; T = [1_700_000_000.0]; nbin = [0]; mine = set(); touched = set(); known = {}; made = {}; trouble = []
+    def note(*a): say.append(' '.join(str(x) for x in a)); VERB and print('     ', *a, flush=True)
+    def tick(): T[0] += R.choice([1, 5, 60, 3600]); return T[0] + R.choice([0, 0, 0.25, 0.123456789])
+    def data(): return b'%d %d ' % (seed, R.getrandbits(60)) + R.randbytes(R.choice([0, 10, 200, 3000]))
+    def away(p): unlock(p); nbin[0] += 1; os.rename(p, bin + '/%d' % nbin[0])
+    def know(p): known[sha(p)] = 1
+    def new(rel, d=None, bt=None):
+        p = src + '/' + rel
+        if os.path.lexists(p) or any(os.path.isfile(src + '/' + '/'.join(rel.split('/')[:i])) for i in range(1, rel.count('/') + 1)): return
+        os.makedirs(os.path.dirname(p), exist_ok=True); d = data() if d is None else d
+        with open(p, 'wb') as f: f.write(d)
+        t = tick(); settimes(p, bt or t, t); know(p); return p
+    NAMES = ['a.mov', 'b.mov', 'c.txt', 'D.wav', 'e', 'f.tar.gz', '.hid', 'g h.mov', 'ü.mov', 'A.mov']; DIRS = ['', 'R1', 'R2', 'R1/S', 'x', 'R2/T/U']
+    def name(): return (R.choice(DIRS) + '/' + R.choice(NAMES)).lstrip('/')
+    for _ in range(R.randint(3, 9)): new(name())
+    def on_source():
+        fs = files(src); k = R.choice(['new', 'new', 'grow', 'shrink', 'same', 'del', 'ren', 'rendir', 'swap', 'empty', 'another', 'another', 'tag', 'lock', 'mode', 'link', 'f2d', 'd2f', 'old', 'touch', 'case', 'deldir'])
+        if k == 'new': n = name(); note('src new', n) if new(n) else None; return
+        if k == 'link':
+            n = name(); p = src + '/' + n
+            if not os.path.lexists(p) and os.path.isdir(os.path.dirname(p)): os.symlink(R.choice(['a.mov', '../x', '/nowhere']), p); note('src link', n)
+            return
+        ds = sorted({os.path.dirname(f) for f in fs} - {''})
+        if k in ('rendir', 'deldir') and ds:
+            d = R.choice(ds)
+            if any(os.lstat(os.path.join(r, f)).st_flags & stat.UF_IMMUTABLE for r, _, x in os.walk(src + '/' + d) for f in x): return
+            if k == 'deldir': away(src + '/' + d); note('src deldir', d); return
+            n = R.choice(DIRS[1:])
+            if not os.path.lexists(src + '/' + n) and not (n + '/').startswith(d + '/') and os.path.isdir(os.path.dirname(src + '/' + n)): os.rename(src + '/' + d, src + '/' + n); note('src rendir', d, '->', n)
+            return
+        fs = [f for f in fs if not os.path.islink(src + '/' + f)]
+        if not fs: return
+        f = R.choice(fs); p = src + '/' + f; unlock(p); os.chmod(p, 0o644); s = os.stat(p); bt = s.st_birthtime
+        if k in ('grow', 'shrink', 'same', 'empty'):
+            d = get(p); d = d + data() if k == 'grow' else d[:len(d) // 2] if k == 'shrink' else b'' if k == 'empty' else (data() + bytes(len(d)))[:len(d)]
+            with open(p, 'wb') as h: h.write(d)
+            settimes(p, bt, tick()); know(p); note('src', k, f, len(d))
+        elif k == 'del': away(p); note('src del', f)
+        elif k == 'another':                     # another file takes the name; sometimes with the same size, sometimes even with the same date
+            d = data(); z = R.random(); d = (d + bytes(s.st_size))[:s.st_size] if z < 0.5 and s.st_size else d; away(p); open(p, 'wb').write(d); t = tick(); settimes(p, t, s.st_mtime if z < 0.25 and t > 0 else t); know(p); note('src another', f, len(d), 'same size' if z < 0.5 else '', 'same date' if z < 0.25 else '')
+        elif k == 'old': away(p); d = data(); open(p, 'wb').write(d); settimes(p, bt, s.st_mtime - 5000); know(p); note('src older version', f, len(d))
+        elif k == 'touch': settimes(p, bt, tick()); note('src touch', f)
+        elif k == 'tag': setx(p, TAG, plistlib.dumps(['T%d' % R.randrange(99)], fmt=plistlib.FMT_BINARY)); note('src tag', f)
+        elif k == 'lock': os.chflags(p, s.st_flags | R.choice([stat.UF_IMMUTABLE, stat.UF_HIDDEN])); note('src flags', f)
+        elif k == 'mode': os.chmod(p, R.choice([0o600, 0o755, 0o644, 0o640])); note('src mode', f)
+        elif k in ('ren', 'case'):
+            n = name() if k == 'ren' else os.path.join(os.path.dirname(f), os.path.basename(f).swapcase())
+            q = src + '/' + n
+            if os.path.isdir(os.path.dirname(q)) and (not os.path.lexists(q) or (k == 'case' and os.path.samefile(p, q))): os.rename(p, q); note('src', k, f, '->', n)
+        elif k == 'swap' and len(fs) > 1:
+            g = R.choice([x for x in fs if x != f]); q = src + '/' + g; unlock(q); os.rename(p, W + '/t'); os.rename(q, p); os.rename(W + '/t', q); note('src swap', f, g)
+        elif k == 'f2d': away(p); new(f + '/in.mov'); note('src file -> folder', f)
+        elif k == 'd2f' and ds:
+            d = R.choice(ds)
+            if any(os.lstat(os.path.join(r, x)).st_flags & stat.UF_IMMUTABLE for r, _, y in os.walk(src + '/' + d) for x in y): return
+            away(src + '/' + d); new(d); note('src folder -> file', d)
+    def in_copy():
+        fs = [f for f in files(dst) if not os.path.islink(dst + '/' + f)]; k = R.choice(['edit', 'edit', 'del', 'ren', 'own', 'own', 'tag', 'lock', 'deldir', 'cut'])
+        if k == 'own':
+            n = name(); p = dst + '/' + n
+            if os.path.isdir(dst) and not os.path.lexists(p) and not any(os.path.isfile(dst + '/' + '/'.join(n.split('/')[:i])) for i in range(1, n.count('/') + 1)):
+                os.makedirs(os.path.dirname(p), exist_ok=True); d = b'mine ' + data(); open(p, 'wb').write(d); mine.add(sha(p)); touched.add(n); note('person: own file', n)
+            return
+        if not fs: return
+        f = R.choice(fs); p = dst + '/' + f
+        if k in ('edit', 'cut'):
+            unlock(p); os.chmod(p, 0o644); old = sha(p); d = get(p); d = b'edited ' + d + data() if k == 'edit' else b'cut ' + d[:len(d) // 2]; mine.discard(old); open(p, 'wb').write(d); mine.add(sha(p)); touched.add(f); note('person:', k, f, len(d)); time.sleep(0.01)
+        elif k == 'del': mine.discard(sha(p)); away(p); touched.add(f); note('person: deletes', f)
+        elif k == 'ren':
+            n = name(); q = dst + '/' + n
+            if os.path.isdir(os.path.dirname(q)) and not os.path.lexists(q): unlock(p); os.rename(p, q); touched.add(f); touched.add(n); mine.add(sha(q)); note('person: renames', f, '->', n)
+        elif k == 'tag': unlock(p); setx(p, TAG, plistlib.dumps(['P%d' % R.randrange(99)], fmt=plistlib.FMT_BINARY)); note('person: tags', f)
+        elif k == 'lock': os.chflags(p, os.lstat(p).st_flags | stat.UF_IMMUTABLE); note('person: locks', f)
+    def go(fx=None, kill=False, why=''):
+        before = {f: (sha(dst + '/' + f), os.lstat(dst + '/' + f)) for f in files(dst) if not os.path.islink(dst + '/' + f)}
+        r = run(copy_args(src, dst, log), env_for(fx, None, roots) if fx else None, timeout=120); note('RUN', why, fx or '', '=>', brief(r), [x for x in problems(log) if x[0] != 'same_disk'])
+        c = contents(dst) if os.path.isdir(dst) else {}
+        for h in mine:
+            if h not in c: trouble.append('LOST what the person has made'); note('!! lost a content of the person')
+        for f, (h, s) in before.items():
+            if h in c or h not in known or h in mine: continue
+            p = src + '/' + f; st = os.lstat(p) if os.path.isfile(p) and not os.path.islink(p) else None
+            if st is None or abs(st.st_birthtime - s.st_birthtime) > 2 or st.st_size < s.st_size or st.st_mtime < s.st_mtime: trouble.append('LOST a complete copy: ' + f); note('!! lost the copy', f, 'on the source now:', st and (st.st_size, st.st_birthtime, st.st_mtime), 'was', (s.st_size, s.st_birthtime, s.st_mtime))
+        if r.hung: trouble.append('HUNG')
+        if not fx and r.rc not in (0, 1): trouble.append('code %s undisturbed' % r.rc); note(r.err[:300], r.out[-500:])
+        if r.rc is not None and r.rc < 0 and not kill: trouble.append('CRASH %s' % r.rc); note(r.err[:500])
+        return r
+    go(why='first')
+    for _ in range(R.randint(1, 4)):
+        for _ in range(R.randint(0, 5)): on_source()
+        for _ in range(R.choice([0, 0, 1, 2])): in_copy()
+        z = R.random(); n = R.randint(1, 160)
+        if z < 0.35: go(why='quiet')
+        elif z < 0.55: go('op=*,root=%s,nth=%d,sig=9' % (R.choice(['dst', 'dst', 'log', 'src']), n), True, 'killed')
+        elif z < 0.7: go('op=*,root=%s,nth=%d,sig=15' % (R.choice(['dst', 'src']), n), False, 'stopped')
+        elif z < 0.85: go('op=*,root=dst,nth=%d,err=%d' % (n, R.choice([5, 28, 13, 1])), False, 'error in the copy')
+        else: go('op=*,root=src,nth=%d,err=5' % n, False, 'one error on the source')
+    r = go(why='last 1'); r = go(why='last 2')
+    now = items(src); left = [x for x in problems(log) if x[0] != 'same_disk' and x[0][0].isupper() and (x[2] in now or x[2] == '.')]
+    if left: trouble.append('problems left on a healthy disk: %s' % left[:3])
+    other = [x for x in problems(log) if x[0][0].isupper() and x not in left]
+    if r.rc != 0 and not left and not other: trouble.append('code %d without a reason' % r.rc)
+    c = contents(dst); notes = {x[2] for x in problems(log)}
+    for f, st in now.items():
+        p, q = src + '/' + f, dst + '/' + f
+        if stat.S_ISREG(st.st_mode):
+            h = sha(p)
+            if os.path.isfile(q) and sha(q) == h and not os.path.islink(q): continue
+            if h in c: continue
+            if f in touched or f in notes: continue          # the person's own version is there, and it is said
+            trouble.append('NOT IN THE COPY: ' + f); note('!! not in the copy', f, st.st_size)
+        elif stat.S_ISLNK(st.st_mode) and not (os.path.islink(q) and os.readlink(q) == os.readlink(p)) and f not in touched and f not in notes: trouble.append('LINK ' + f)
+        elif stat.S_ISDIR(st.st_mode) and not os.path.isdir(q): trouble.append('FOLDER ' + f)
+    for f in touched:                                        # edited by the person, also on the source: is it said?
+        if f in now and stat.S_ISREG(now[f].st_mode) and os.path.isfile(dst + '/' + f) and sha(dst + '/' + f) != sha(src + '/' + f) and f not in notes: trouble.append('OTHER CONTENT WITHOUT A WORD: ' + f)
+    if [f for f in files(dst, True) if 'exfatdoctor_partial' in f]: trouble.append('half-written file left')
+    v = run(['verify', dst, '--log', log, '--fresh'], timeout=120)
+    if r.rc == 0 and v.rc != 0: trouble.append('verify says %d: %s' % (v.rc, v.out.strip()[-300:]))
+    if not VERB: print('seed %d: %s %s' % (seed, brief(r), ('  <<<<<< ' + ' | '.join(trouble)) if trouble else ''), flush=True)
+    else: print('seed', seed, 'TROUBLE:' if trouble else 'fine', trouble)
+    return trouble
+bad = []
+for s in range(A, B):
+    try:
+        if life(s): bad.append(s)
+    except Exception as e: print('seed %d: script error %r line %s' % (s, e, sys.exc_info()[2].tb_next and sys.exc_info()[2].tb_next.tb_lineno)); bad.append(-s)
+print('seeds with trouble:', bad, 'of', B - A); print(time.strftime('%H:%M:%S'))
