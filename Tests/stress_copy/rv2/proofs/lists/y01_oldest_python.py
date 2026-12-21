@@ -1,6 +1,7 @@
 # lists of the Python tool as it was before December 11 (8 columns; rescue_copy.py.bak_v2), and of 1.2.1, both with a large file that had a bad spot, was stopped and gone on with: they say OK with a hole in it
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
-PY0 = '/Volumes/Rescue/_rescue_work/tools/rescue_copy.py.bak_v2'
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_WORK = _os_env.environ.get("EXFAT_WORK") or _os_env.sys.exit("set EXFAT_WORK first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
+PY0 = (_EXFAT_WORK + '/tools/rescue_copy.py.bak_v2')
 d = newdir('y01', BASE); A = os.urandom(MB) * 72
 def report(what, s, t, l):
     for k in range(2):

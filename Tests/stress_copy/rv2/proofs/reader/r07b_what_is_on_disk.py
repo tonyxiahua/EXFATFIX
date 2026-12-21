@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader/c.py')).read())
 # how long does it take until small files and the lines of a list that only grows reach the image file?  (no copier here)
 def sh(*a): return subprocess.run(a, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 def attach(f, at): r = sh('/usr/bin/hdiutil', 'attach', '-nobrowse', '-mountpoint', at, f); dev = [l.split()[0] for l in r.stdout.splitlines() if l.startswith('/dev/')]; return dev[0] if dev else (print(r.stdout, r.stderr), None)[1]

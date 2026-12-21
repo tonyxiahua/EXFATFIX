@@ -1,7 +1,8 @@
+import os as _os_env; _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import os,glob
-T='/Volumes/Rescue/_rescue_work/logs/copier_fix_1211'
+T=(_EXFAT_STRESS_OLD)
 A=T+'/audit2/cases'; B=T+'/fix2/mine/t_cases'
-S='/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad'
+S=(_EXFAT_TEST_SCRATCH)
 def conv(t):
     t=t.replace('logs/copier_fix_1211/audit2/cases/fault','@FAULT@').replace('logs/copier_fix_1211/audit2/cases','logs/copier_fix_1211/fix2/mine/t_cases').replace('@FAULT@','logs/copier_fix_1211/audit2/cases/fault')
     t=t.replace('scratchpad/cases','scratchpad/me_cases')

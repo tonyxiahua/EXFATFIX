@@ -1,6 +1,7 @@
 # C1 with a lasting bad spot under the DAMAGED copy, while the source can be read completely again.  The bad spot belongs to the file, not to its name:
 # the rule is only used as long as the file that run 1 has made lies at its place (and, where the program moves it away in the middle of a run, N times: argument)
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 N = int(sys.argv[1]) if len(sys.argv) > 1 else -1
 BAD = 'op=pread,root=src,ends=/src/DCIM/clip.mov,from=100000,to=104096,err=5'
 LAST = 'op=pread,root=dst,ends=/dst/DCIM/clip.mov,from=2000000,to=2004096,count=%d,err=5' % N

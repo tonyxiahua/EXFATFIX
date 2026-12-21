@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader/c.py')).read())
 # A large film has gone bad in its first part (wrong bytes, the disk says nothing).  While it is being copied the person presses stop, puts the good
 # one from another backup in its place on the source (`ditto`, like the Finder, keeps the dates), and goes on.
 LIB = BASE + '/lib/libfx2.dylib'

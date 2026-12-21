@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read())
 # R03 + R04: what a second verify / a second copy --verify says about copies that were deleted, cut, emptied, changed after the first verify
 W = place('r03'); rnd = random.Random(103); src, dst, log = W + '/src', W + '/dst', W + '/log'
 g = {n: wr(src + '/' + n, rnd.randbytes(400_000)) for n in ('gone.mov', 'empty.mov', 'cut.mov', 'flip.mov', 'fine.mov')}

@@ -1,6 +1,7 @@
 # The same numbers against the first cluster that a walk over the raw disk found (made by earlier work): reads lists only, prints counts only.
+import os as _os_env; _EXFAT_WORK = _os_env.environ.get("EXFAT_WORK") or _os_env.sys.exit("set EXFAT_WORK first, see Tests/README.md")
 import collections
-L = '/Volumes/Rescue/_rescue_work/logs/'
+L = (_EXFAT_WORK + '/logs/')
 m = {}
 with open(L + 'lacie_copy/lacie_copy.manifest.tsv', encoding='utf-8', errors='surrogateescape') as f:
     next(f)

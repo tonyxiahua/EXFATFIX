@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 import plistlib
 # the check of the disk knows files that macOS does not show ("doubtful"): copy says NOT_SHOWN, code 1.  And "verify" afterwards?
 W = newdir('n30', SCR + '/new'); R = random.Random(30); src, dst, log = W + '/src', W + '/dst', W + '/log'

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # People go on working with the disk after the first copy, and they tidy up the copy too.
 P = lambda log: [p for p in problems(log) if p[0] != 'same_disk']
 def wrongs(log): last = {v[3]: v[0] for v in verified(log)}; return {k: s for k, s in sorted(last.items()) if s not in ('OK', 'CHANGED', 'DAMAGED', 'GONE')}

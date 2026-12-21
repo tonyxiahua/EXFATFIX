@@ -1,6 +1,7 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader/c.py')).read())
 # a copy made by version 1.2.1 goes on with 1.2.2: strange names, many files
-OLD = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/review2/exfat-doctor-121'
+OLD = (_EXFAT_STRESS_OLD + '/review2/exfat-doctor-121')
 P = lambda log: [p for p in problems(log) if p[0] != 'same_disk']
 W = newdir('r08', SCR); R = random.Random(8); src, dst, log = W + '/src', W + '/dst', W + '/log'
 names = ['plain.mov', 'back\\slash.mov', 'ends with\\', 'a\\tb.mov', 'a\\nb.mov', 'real\ttab.mov', 'new\nline.mov', 'cr\rname.mov', 'a\\x41b.mov', '\\\\double.mov', 'Ünï.mov', 'combining é.mov', '素材 1.mov', 'colon:name.mov', 'trail .mov ', '.hidden', '._x.mov', 'x.mov', 'emoji 😀.mov']

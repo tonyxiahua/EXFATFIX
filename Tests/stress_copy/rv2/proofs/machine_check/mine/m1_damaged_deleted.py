@@ -1,6 +1,7 @@
 # M1, the way an ordinary person gets there: a clip is damaged, the app goes on saying so; the person does not need it and deletes it -
 # (f) on the source only, (g) on the source and in the copy, (h) a clip of which nothing could be read, deleted on the source
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 BAD = 'op=pread,root=src,ends=/src/DCIM/b.mov,from=4096,to=8192,err=5'
 def start(name, fx):
     c = Case(name); c.put('DCIM/a.mov', data(1, 5000)); c.put('DCIM/b.mov', data(2, 60000)); c.run('copy', fx=fx); return c

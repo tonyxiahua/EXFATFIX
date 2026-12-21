@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # Source files that macOS stores compressed (apps, system files), and one with an AppleDouble file beside it: content, marks, attributes
 W = newdir('n51', SCR + '/new'); src, dst, log = W + '/src', W + '/dst', W + '/log'; text = b''.join(b'%d line of a project file\n' % i for i in range(200_000))
 put(W + '/plain', 'App/big.txt', text); put(W + '/plain', 'App/small.txt', text[:3000]); setx(W + '/plain/App/big.txt', 'com.apple.metadata:_kMDItemUserTags', b'tag')

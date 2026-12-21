@@ -1,5 +1,6 @@
 # a first copy that met trouble (made by 1.2.1, the two Python tools, 1.2.2), gone on with by 1.2.2, with and without changes in between
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 only = sys.argv[1:]
 d = newdir('i01', SCR)
 K = 1000

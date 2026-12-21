@@ -1,6 +1,7 @@
 # looks only: what was added to or changed on the LaCie since the last comparison with the backup (names, sizes, dates; nothing is opened)
+import os as _os_env; _EXFAT_REAL_SOURCE = _os_env.environ.get("EXFAT_REAL_SOURCE") or _os_env.sys.exit("set EXFAT_REAL_SOURCE first, see Tests/README.md")
 import os, sys, time, datetime
-root = '/Volumes/LaCie_18TB'; since = datetime.datetime(2026, 12, 11, 13, 52).timestamp(); t0 = time.time(); n = 0; new = []; bad = []
+root = (_EXFAT_REAL_SOURCE); since = datetime.datetime(2026, 12, 11, 13, 52).timestamp(); t0 = time.time(); n = 0; new = []; bad = []
 def err(e): bad.append(str(e))
 for r, ds, fs in os.walk(root, onerror=err):
     if r == root: ds[:] = [d for d in ds if d not in ('.Spotlight-V100', '.fseventsd', '.Trashes', '.TemporaryItems', '.DocumentRevisions-V100')]

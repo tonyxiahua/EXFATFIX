@@ -1,5 +1,6 @@
 # what the app's copy window says about a copy of 1.2.2 that was finished (or nearly), then started again and stopped early
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 PROBE = SCR + '/place_build/placeprobe'
 d = newdir('own3', SCR); s = d + '/src'
 for i in range(3000): put(s, 'a%02d/f%04d.bin' % (i // 100, i), bytes([i % 251]) * 10_000, mtime=1_700_000_000 + i)

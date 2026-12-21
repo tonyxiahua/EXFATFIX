@@ -1098,7 +1098,7 @@ import ExFATCore
         faults(refused())
         plug("DROP", "drop", used: 10_000_000)
         let t = folder(R + "/target").path
-        let r = sh("/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/review2/exfat-doctor-121",
+        let r = sh(ProcessInfo.processInfo.environment["EXFAT_OLD_121"] ?? "/nonexistent/exfat-doctor-1.2.1",
                    ["extract", "/dev/rdisk97s1", t + "/DROP_Mac看不到的文件", "--log", t + "/DROP_Mac看不到的文件_记录"])
         same("1.2.1 has read it out", r.0, 0)
         let s = state("DROP")

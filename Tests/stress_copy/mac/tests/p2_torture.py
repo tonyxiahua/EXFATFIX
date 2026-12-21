@@ -1,5 +1,6 @@
 # The first reviewer's torture set (t8) with more names; HFS+ -> APFS, APFS -> HFS+, and back again; three runs each, everything compared
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 rnd = random.Random(11); names = ["Icon\r", "line\nbreak.txt", "tab\tname.txt", "tab\t́and an accent.txt", "back\\slash\\n.txt", "\\t", "trailing space ", "trailing dot.", " leading space", "...", "..hidden", "a:b.txt", "quote\"s'.txt", "percent%20%41.txt", "%ED%A0%BD.txt",
          "star*quest?.txt", "lt<gt>pipe|.txt", "vt\x0bff\x0cnel\x85ls ps .txt", "esc\x1b[31m.txt", "\x01ctl.txt", "del\x7f.txt", "privateuse.txt", "́starts with a mark.txt", "foldér/̈x/⃐y.txt",

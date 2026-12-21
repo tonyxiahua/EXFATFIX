@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader/c.py')).read())
 # A large file that version 1.2.1 went on with after a stop can have zeros in it ("resuming ..."): 1.2.2 copies it again.  Is that doubt ever lost before it has done so?
 P = lambda log: [p for p in problems(log) if p[0] != 'same_disk']
 W = newdir('r09', SCR); src, dst, log = W + '/src', W + '/dst', W + '/log'; roots = dict(src=src, dst=dst, log=log)

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # names that meet in the copy
 def P(log): return [p for p in problems(log) if p[0] != 'same_disk']
 def show(r, src, dst, log, t): print('   %s: %s %s' % (t, brief(r), P(log)[:6])); have = contents(dst); miss = [k for k, st in items(src).items() if stat.S_ISREG(st.st_mode) and sha(src + '/' + k) not in have]; print('      contents of the source that are nowhere in the copy:', miss); print('      in the copy:', sorted(tree(dst)))

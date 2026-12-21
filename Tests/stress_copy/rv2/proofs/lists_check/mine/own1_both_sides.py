@@ -1,6 +1,7 @@
 # copied and checked, then taken away on the source and in the copy as well (tidied up on both sides); or a folder renamed on the
 # source, copied again under its new name, and the old one thrown out of the copy
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 d = newdir('own1', SCR)
 def blob(seed, n=60_000): return bytes(random.Random(seed).randrange(256) for _ in range(1000)) * (n // 1000)
 def src(w):

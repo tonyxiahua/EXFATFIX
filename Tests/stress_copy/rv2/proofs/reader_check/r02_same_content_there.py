@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 import plistlib
 # The person has copied a part of the disk with Finder already and worked with that copy: coloured tags, a comment, locked the good takes.
 # Now the app copies the whole disk to the same folder.  What becomes of the tags and the locks on files that have the same content?

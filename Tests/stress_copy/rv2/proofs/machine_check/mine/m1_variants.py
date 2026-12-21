@@ -1,6 +1,7 @@
 # M1: (a) the folder of the source does not show a clip any more although nobody deleted it (the fault of macOS that this program is about), and the copy of it
 # is gone too: that is a loss and must be said; (b) clips moved inside the copy only (source unchanged); (c) clip deleted in the copy only; (d) deleted on the source only
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 def start(name):
     c = Case(name); c.put('DCIM/a.mov', data(1, 5000)); c.put('DCIM/b.mov', data(2, 6000)); c.put('DCIM/c.mov', data(3, 7000)); c.run('copy', quiet=True); return c
 c = start('m1a_hidden_and_missing'); c.aside(c.dst + '/DCIM/b.mov'); print('   the folder of the source lists b.mov no more (it is there); the copy of b.mov is missing')

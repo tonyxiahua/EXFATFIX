@@ -1,5 +1,6 @@
 # a picture sequence (all pictures the same size, made within two seconds) is numbered anew on the source between two runs of 1.2.2
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 d = newdir('v01', SCR); N = 24
 def seq(s):                                           # written one after the other, as a renderer does; real dates
     os.makedirs(s + '/shot')

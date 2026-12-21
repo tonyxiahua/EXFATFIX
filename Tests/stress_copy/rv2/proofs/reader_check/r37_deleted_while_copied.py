@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # The most ordinary thing during a copy that takes a day: the person deletes a folder on the source that is not needed (Finder: into the Trash of the disk),
 # just while the copier is in it.  A: with subfolders; B: the copier is in the folder itself.  C: control, deleted when the copier is elsewhere.
 P = lambda log: [p[:3] for p in problems(log) if p[0] != 'same_disk']

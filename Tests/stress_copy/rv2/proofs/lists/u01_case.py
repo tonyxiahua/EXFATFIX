@@ -1,5 +1,6 @@
 # a file or a folder of the source gets the same name in other letters (film -> Film; composed -> decomposed) between two runs, with and without new content
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 d = newdir('u01', BASE if '--hfs' in sys.argv else SCR)
 def ren(a, b): m = a + '.tmp_rename'; os.rename(a, m); os.rename(m, b)
 T1, T2 = 1_700_000_000, 1_700_500_000

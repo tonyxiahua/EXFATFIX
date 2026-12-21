@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # What the copier knew of a film before the disk was "repaired": it could not read all of it (code 1).  After the repair the film has 0 bytes / is cut.  The same command again.
 P = lambda: [p for p in problems(log) if p[0] != 'same_disk']
 for case, mb, after in (('small film (3 MB) that could not be opened; now 0 bytes', 3, 0), ('40 MB film, one bad spot, stopped before the second pass: 4 of 5 pieces are kept; now 0 bytes', 40, 0), ('the same film, now cut to 1 MB', 40, MB)):

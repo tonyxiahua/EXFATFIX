@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # A program that writes into a photo (rating, rotation, keywords) and gives it its dates back: same size, same dates, other content.
 # A: it writes a new file and puts it in the place of the old one (the usual, safe way); B: it writes into the file itself.
 class TS(ctypes.Structure): _fields_ = [('s', ctypes.c_long), ('n', ctypes.c_long)]

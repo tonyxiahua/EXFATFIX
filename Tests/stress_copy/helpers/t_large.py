@@ -1,5 +1,6 @@
 # media-check and selftest do not write to a large exFAT disk either (played by the fault library of the second person)
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read())
 W = place('rlarge', True); M = '/Volumes/RLARGE'; assert not os.path.exists(M)
 subprocess.run(['hdiutil', 'create', '-quiet', '-size', '20m', '-fs', 'HFS+', '-volname', 'RLARGE', W + '/s.dmg'], check=True)
 dev = subprocess.run(['hdiutil', 'attach', '-nobrowse', W + '/s.dmg'], capture_output=True, text=True, check=True).stdout.split()[0]

@@ -1,5 +1,6 @@
 # A copy begun (or finished) by version 1.2.1 is continued by 1.2.2 with the same log folder
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 mode = sys.argv[1] if len(sys.argv) > 1 else "hfs"
 CS = APFS + "/mnt/apfscs"; t = 1760000000

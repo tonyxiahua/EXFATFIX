@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read())
 # R46: the source drops out (reads fail at once, the mount point answers 1.5 s longer, all is back after 8 s); with and without a bad spot a few seconds earlier
 def scene(tag, bad, scope='/src', back=8.0, stays=False, folders=200):
     W = place('r46_' + tag); src, dst, log = W + '/src', W + '/dst', W + '/log'; rnd = random.Random(146); g = {}

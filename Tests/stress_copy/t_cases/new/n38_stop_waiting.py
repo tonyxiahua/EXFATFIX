@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # SIGTERM / SIGINT while the copier waits for the lost source disk, while it naps before another try, and while it waits in the 3 s after an error; then the copy goes on
 for what, fx, out, wait in (('waiting for the lost disk', None, 'root=src,nth=60,stale=0,gone=300', 8), ('trying a bad spot again and again', 'op=pread,path=/src/film.mov,from=%d,to=%d,err=5' % (9 * MB, 12 * MB), None, 7)):
     for sig in (15, 2):

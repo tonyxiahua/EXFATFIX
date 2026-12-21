@@ -2,9 +2,10 @@
 """v4_packets.py OUT OLD_UNTRUNC NEW_UNTRUNC MAX_MB CASES.json [name...]: is every picture and sound packet that lies in a cut video found again,
 at the right place and with the right length?  Compares the packets of the repaired file (place in the file, size) with the
 original's.  Reads the originals only; the cut copies and the results go into OUT."""
+import os as _os_env; _EXFAT_WORK_VOLUME = _os_env.environ.get("EXFAT_WORK_VOLUME") or _os_env.sys.exit("set EXFAT_WORK_VOLUME first, see Tests/README.md")
 import sys, os, json, subprocess, re, difflib
 from concurrent.futures import ThreadPoolExecutor
-OUT, OLD, NEW, MB, CASES = sys.argv[1:6]; names = sys.argv[6:]; FF = '/opt/homebrew/bin/ffprobe'; ROOT = '/Volumes/Rescue/'
+OUT, OLD, NEW, MB, CASES = sys.argv[1:6]; names = sys.argv[6:]; FF = '/opt/homebrew/bin/ffprobe'; ROOT = (_EXFAT_WORK_VOLUME + '/')
 os.makedirs(OUT, exist_ok=True)
 def packets(path, part=None):
     iv = []

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # the same as n09, but the file is copied in the second pass (it could not be opened in the first), so no later pass sees that its copy is cut
 for verify in (False, True):
     W = newdir('n09b', SCR + '/new'); R = random.Random(9); src, dst, log = W + '/src', W + '/dst', W + '/log'

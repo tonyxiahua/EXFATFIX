@@ -1,6 +1,6 @@
 #!/bin/zsh
 # moves finished test folders from the internal disk to Rescue
-S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad; T=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211; M=$T/fix2/mine; D=$T/scratch_moved/night_1212
+S=${EXFAT_TEST_SCRATCH:?}; T=${EXFAT_STRESS_OLD:?}; M=$T/fix2/mine; D=$T/scratch_moved/night_1212
 cd /
 for n in me_pow_0550 me_rv2_0550; do
   chflags -R nouchg $S/$n 2>/dev/null; chmod -R u+rwX $S/$n 2>/dev/null; chgrp -R staff $S/$n 2>/dev/null

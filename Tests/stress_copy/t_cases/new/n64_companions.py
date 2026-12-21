@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # On a disk that keeps attributes in "._" files (exFAT) macOS answers EPERM when the attributes of such a file itself are asked for (seen on a real disk,
 # 1123 times in one folder): nothing is missing then.  The same answer for an ordinary file, a folder, or another error for a "._" file is a problem.
 W = newdir('n64', SCR + '/new'); wrong = 0

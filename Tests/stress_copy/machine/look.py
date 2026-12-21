@@ -1,5 +1,6 @@
 # look.py FILE [exe] : plays the steps of FILE and shows after every run the lists and the copy
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/review2/machine/machine.py').read().split("if __name__ == '__main__'")[0])
+import os as _os_env; _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_OLD + '/review2/machine/machine.py')).read().split("if __name__ == '__main__'")[0])
 def every(w, o, r):
     print('\n== run %d: %s -> %s   %s' % (len(w.hist) - 1, {k: v for k, v in o.items() if k != 'end'}, r.rc, w.hist[-1][3][:3]))
     for e in ('copied', 'verified'):

@@ -1,5 +1,6 @@
 # a copy begun with 1.2.1 (the app's names), stopped half way; then the app 1.2.2 is asked to go on: what its dialog finds out (JobPlace), and what the copier does
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 PROBE = SCR + '/place_build/placeprobe'
 def probe(folder, name, src): return subprocess.run([PROBE, folder, name, src], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd='/').stdout.decode()
 d = newdir('p01', SCR)

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/sweep/s.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/sweep/s.py')).read())
 # the destination: from call n on every call fails for ever (disk gone / read-only / full), and: one item fails for ever at one kind of call.  Worlds on the fast scratch disk.
 B0 = BASE; S = world(False); T = BASE + '/sweep_dst'; os.makedirs(T, exist_ok=True)
 def sw(name, jobs, par=48):

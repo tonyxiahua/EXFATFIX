@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # after a power cut the lists on the log disk end with a block of zero bytes, or their last rows are gone, or they are empty
 P = lambda: [p for p in problems(log) if p[0] != 'same_disk']
 for case in ('zeros at the end of both lists', 'last 3 rows of the manifest gone', 'manifest is empty (0 bytes)', 'verified list is empty (0 bytes), one copy is wrong', 'zeros in the middle of the manifest (rows 3 and 4)', 'result.json is empty (0 bytes)', 'source.json is empty (0 bytes)'):

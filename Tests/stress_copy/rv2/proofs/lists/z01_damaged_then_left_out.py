@@ -1,5 +1,6 @@
 # a file in the source's trash (or in a cache folder) has a spot that cannot be read: DAMAGED; the person then chooses not to copy the trash (--no-trash), with and without taking it out of the copy
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 d = newdir('z01', SCR)
 for where, opt, inside in (('.Trashes/501/old.mov', ['--no-trash'], '原盘废纸篓里的文件'), ('cache/old.mov', ['--skip', 'cache'], 'cache')):
     for taken_out in (False, True):

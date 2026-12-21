@@ -1,5 +1,6 @@
 # the newer Python tool writes REPLACED rows for what the person has changed in the copy; then 1.2.2 goes on
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 d = newdir('x01', BASE); w = d; s, t, l = w + '/src', w + '/dst', w + '/log'
 for n in ('a.mov', 'b.mov', 'c.mov'): put(s, 'film/' + n, n[:1].encode() * 5000)
 r = py(PY2, s, t, l, ['--tag', 'copy']); print('py2 rc', r.rc); wr(t + '/film/b.mov', b'edited by the person' * 400); os.rename(t + '/film/c.mov', d + '/c.away')

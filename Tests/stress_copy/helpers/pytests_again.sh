@@ -1,6 +1,6 @@
 #!/bin/zsh
 # the cases that failed, once more, one after the other
-S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad; M=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine; OUT=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/pytests/ram_z9a; cd /
+S=${EXFAT_TEST_SCRATCH:?}; M=${EXFAT_STRESS_HOME:?}; OUT=${EXFAT_STRESS_HOME:?}/pytests/ram_z9a; cd /
 until grep -q "PYTESTS DONE" $OUT/summary.txt; do sleep 2; done
 mkdir -p $S/alt5_0
 for c in $(grep "rc=[^0]" $OUT/summary.txt | cut -d' ' -f1); do

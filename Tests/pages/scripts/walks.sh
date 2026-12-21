@@ -8,7 +8,7 @@ D=${0:A:h}; B=${SCRATCH:-${${TMPDIR:-/private/tmp}%/}/exfatdoctor_tests}/pages_w
 O=$1; integer a=$2 z=$3 lanes=${4:-6} k
 mkdir -p $O/bin; cd /
 if [[ -z $NOBUILD ]]; then
-  zsh $D/build.sh ${PKG:=/Volumes/Rescue/_rescue_work/ExFATDoctor} $B > $O/build.txt 2>&1
+  zsh $D/build.sh ${PKG:=${EXFAT_REPO:-${D:h:h:h}}} $B > $O/build.txt 2>&1
   grep -q "^Build complete" $O/build.txt || { cat $O/build.txt; exit 1 }
   cp -p $B/build/release/PageTest $B/build/release/exfat-doctor $O/bin/
 fi

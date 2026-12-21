@@ -1,7 +1,8 @@
 # 300 000 small files: 200 folders with 1000 each, and one folder with 100 000 entries
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
 import os, sys, time
 root = sys.argv[1]
-assert root.startswith('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/t/')
+assert root.startswith((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/t/'))
 t = time.time()
 def make(d, n, name):
     os.makedirs(d)

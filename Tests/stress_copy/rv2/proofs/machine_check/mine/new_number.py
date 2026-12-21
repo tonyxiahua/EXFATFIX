@@ -1,6 +1,7 @@
 # What the number rule costs: (a) every file of the source is replaced by an identical one (restored from a backup: other numbers, same dates), (b) a program saves
 # a document "safely" (new file, then the old name: another number, new date), (c) nothing has changed at all
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 c = Case('new_number')
 for i in range(20): c.put('seq/f%02d.dng' % i, data(i, 6000), 1_700_000_000)
 c.put('Cut.prproj', data(99, 9000), 1_700_000_500); c.run('copy', quiet=True); c.run('copy', quiet=True)

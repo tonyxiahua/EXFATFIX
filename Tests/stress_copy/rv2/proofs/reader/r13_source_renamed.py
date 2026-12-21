@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader/c.py')).read())
 # The person gives the source disk another name in Finder while it is being copied: macOS then moves its place from /Volumes/OLD to /Volumes/NEW (it renames the folder on which
 # the disk is mounted, and that is what is done here with the mount point of a small HFS+ image in the scratch folder).  All files stay readable all the time.
 def sh(*a): return subprocess.run(a, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)

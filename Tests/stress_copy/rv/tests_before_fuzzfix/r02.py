@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read())
 rnd = random.Random(102)
 def anywhere(d, g): return [os.path.relpath(os.path.join(a, f), d) for a, _, fs in os.walk(d) for f in fs if rd(os.path.join(a, f)) == g]
 def case(name, rel, first, t1, second, t2, fresh_inode):

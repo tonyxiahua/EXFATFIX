@@ -1,6 +1,7 @@
 # after the second (clean) run: is there anything in DEST that does not belong there?  Files of the person: one "(原来就在这里的 1)" each
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
 import collections, json, os, sys
-B = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/sweep/'
+B = (_EXFAT_STRESS_HOME + '/t_cases/sweep/')
 ok = {'Reel/clip2 (原来就在这里的 1).mov', 'notes (原来就在这里的 1).txt', 'Reel/Day 2 (原来就在这里的 1)', 'Reel/link (原来就在这里的 1)', 'other/kept.txt'}
 for name in sys.argv[1:]:
     c = collections.Counter(); eg = {}

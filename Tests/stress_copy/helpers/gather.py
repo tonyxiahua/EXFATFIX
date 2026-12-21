@@ -1,7 +1,8 @@
 # gather.py [do] : puts everything that only my tests left on Rescue into ONE folder that the user can delete in Finder; nothing is deleted.
 # The way back is written down in "从哪里来.tsv" (old place, new place).
+import os as _os_env; _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md"); _EXFAT_WORK = _os_env.environ.get("EXFAT_WORK") or _os_env.sys.exit("set EXFAT_WORK first, see Tests/README.md")
 import os, sys, glob
-T = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211'; G = '/Volumes/Rescue/_rescue_work/可以删的测试文件_20261212'; do = sys.argv[1:] == ['do']
+T = (_EXFAT_STRESS_OLD); G = (_EXFAT_WORK + '/可以删的测试文件_20261212'); do = sys.argv[1:] == ['do']
 whole = '''audit audit2 bs1 cache_cost experiments images names_probe new outage_behaviour probe_swift py_stop_155026 scratch_moved snap1 snap2
 real_apfs1 real_final_APFS real_final_HFS+ real_hfs1 real_old1 run_new1 run_new2 run_new3 run_new4 run_new5 run_old1 run_sw_1 run_sw_2 run_sw_3 rx_new1 rx_old1
 fix2/extract/old_scratch fix2/extract/aside_apfs.sparseimage fix2/structure/mut fix2/structure/run fix2/structure/run_dc fix2/structure/run_rc fix2/structure/run_review

@@ -1,7 +1,8 @@
 # A large file with a bad spot: another try was stopped in the middle; the person puts a good version of it (from the second card) into the copy.
 # Another file of the source cannot be read at first, so that there is a second pass: now the half copy is said to be of a file that is not on the source any more.
 #   cd / && /usr/bin/python3 -I m11_half_copied_but_there.py
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine/h.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine/h.py')).read())
 BAD = 'op=pread,root=src,ends=/src/DCIM/clip.mov,from=20000000,to=20004096,err=5'
 c = Case('half_but_there'); good = data(1, 40_000_000); c.put('DCIM/clip.mov', good); c.put('DCIM/note.txt', data(2, 3000)); c.run('copy', fx=BAD)
 print('   the person tries again and presses Stop in the middle'); c.run('copy', fx=BAD + ';op=pread,root=src,ends=/src/DCIM/clip.mov,from=26000000,to=26000001,count=1,sig=15,err=0')

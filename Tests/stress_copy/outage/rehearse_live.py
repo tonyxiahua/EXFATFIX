@@ -1,10 +1,11 @@
 #!/usr/bin/python3 -I
 """rehearse_live.py NEWDIR COPIER FOLDER... : real folders of the mounted exFAT disk LaCie are copied with the live exFAT driver of macOS (the disk is only read) and compared with the
 checksums that were taken when the backup was made; and names, sizes, dates, marks and attributes with the source."""
+import os as _os_env; _EXFAT_REAL_SOURCE = _os_env.environ.get("EXFAT_REAL_SOURCE") or _os_env.sys.exit("set EXFAT_REAL_SOURCE first, see Tests/README.md"); _EXFAT_WORK = _os_env.environ.get("EXFAT_WORK") or _os_env.sys.exit("set EXFAT_WORK first, see Tests/README.md"); _EXFAT_WORK_VOLUME = _os_env.environ.get("EXFAT_WORK_VOLUME") or _os_env.sys.exit("set EXFAT_WORK_VOLUME first, see Tests/README.md")
 import sys, os, subprocess, time, json, hashlib, ctypes, collections
 new, exe = sys.argv[1:3]
-TOP, LIST = '/Volumes/LaCie_18TB', '/Volumes/Rescue/_rescue_work/logs/lacie_copy/lacie_copy.manifest.tsv'
-assert new.startswith('/Volumes/Rescue/'); os.makedirs(new)
+TOP, LIST = (_EXFAT_REAL_SOURCE), (_EXFAT_WORK + '/logs/lacie_copy/lacie_copy.manifest.tsv')
+assert new.startswith((_EXFAT_WORK_VOLUME + '/')); os.makedirs(new)
 libc = ctypes.CDLL(None, use_errno=True)
 def attrs(p):
     b = os.fsencode(p); n = libc.listxattr(b, None, ctypes.c_size_t(0), 1)

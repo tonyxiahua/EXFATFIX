@@ -1,6 +1,7 @@
 # The first copy went through; frames that are safely copied are deleted on the source, the rest is numbered from 1 again; copy again.
 # The design copies the renumbered ones again (right) - but what becomes of the copies of the deleted ones, the only ones that are left?
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 N, GONE = 20, 5
 c = Case('c2_lost_copies')
 for i in range(1, N + 1): c.put('seq/f%04d.dng' % i, data(i, 6000), 1_700_000_000)

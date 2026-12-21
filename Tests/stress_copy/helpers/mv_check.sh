@@ -1,6 +1,6 @@
 #!/bin/zsh
 # finished helpers' folders from the internal disk to Rescue, after my own move has ended
-S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad; T=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211; M=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine; D=$T/scratch_moved/night_1212
+S=${EXFAT_TEST_SCRATCH:?}; T=${EXFAT_STRESS_OLD:?}; M=${EXFAT_STRESS_HOME:?}; D=$T/scratch_moved/night_1212
 cd /
 until grep -q "MOVED 0748" $D/progress.txt; do sleep 5; done
 for n in cases_check cases; do

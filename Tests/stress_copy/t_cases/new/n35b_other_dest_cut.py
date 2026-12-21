@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # The first copy (disk A) was made and verified.  Then the same command with another disk (B) and the same --log.  On B somebody's Finder copy broke off: one file is cut, one is older.
 def P(log): return [p for p in problems(log) if p[0] != 'same_disk']
 W = newdir('n35b', SCR + '/new'); R = random.Random(35); src, A, B_, log = W + '/src', W + '/disk A', W + '/disk B', W + '/log'

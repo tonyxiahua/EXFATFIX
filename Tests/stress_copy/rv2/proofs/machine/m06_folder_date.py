@@ -1,7 +1,8 @@
 # A file was emptied on the source (its older copy is kept, a note says so).  From then on every run gives the folder of that file in the copy
 # the date of today, and a lock of the folder is gone, without a word; code 0.
 #   cd / && /usr/bin/python3 -I m06_folder_date.py
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine/h.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine/h.py')).read())
 c = Case('folder_date'); c.put('DCIM/a.mov', data(1, 5000)); p = c.put('DCIM/notes.txt', data(2, 500)); d = c.src + '/DCIM'; os.utime(d, (1_600_000_000,) * 2)
 day = lambda p: time.strftime('%Y-%m-%d %H:%M', time.localtime(os.lstat(p).st_mtime))
 c.run('copy'); print('   date of the folder: source %s, copy %s' % (day(d), day(c.dst + '/DCIM')))

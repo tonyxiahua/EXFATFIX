@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # The same in one single run: the disk drops out after the film was copied; macOS repairs it when it is connected again (the film is cut, its date stays); the copier goes on and goes through the source again.
 W = newdir('n45b', SCR + '/new'); R = random.Random(46); src, dst, log = W + '/src', W + '/dst', W + '/log'; film = R.randbytes(300_000); put(src, 'A/film.mov', film)
 for i in range(30): put(src, 'B/clip%02d.mov' % i, R.randbytes(1000))

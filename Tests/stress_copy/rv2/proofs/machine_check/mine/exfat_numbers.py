@@ -1,7 +1,8 @@
 # Are the numbers (st_ino) that the Mac gives on an exFAT disk the same on different days?  Compares two lists of the same disk that earlier work has left
 # (inventory, made by a walk; copy manifest, made by the copier).  Reads lists only, touches no disk; prints counts only.
+import os as _os_env; _EXFAT_WORK = _os_env.environ.get("EXFAT_WORK") or _os_env.sys.exit("set EXFAT_WORK first, see Tests/README.md")
 import sys
-L = '/Volumes/Rescue/_rescue_work/logs/'
+L = (_EXFAT_WORK + '/logs/')
 def inv(p):
     d = {}
     with open(p, encoding='utf-8', errors='surrogateescape') as f:

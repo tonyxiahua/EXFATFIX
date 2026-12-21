@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # M1, my own: not the folder in hand is renamed, but one further up (two levels above).  And: the same for a folder that is renamed for good,
 # then a later run with nothing else going on.  Last: control with a folder that is damaged and vanishes although the parent lists it.
 P = lambda log: [p[:3] for p in problems(log) if p[0] != 'same_disk']

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # C1, my own: which ways of putting the good film back on the source are noticed?  A film as a camera leaves it: created when the recording began,
 # modified 60 s later when it ended.
 def born(p, t): subprocess.run(['/usr/bin/SetFile', '-d', time.strftime('%m/%d/%Y %H:%M:%S', time.localtime(t)), p], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

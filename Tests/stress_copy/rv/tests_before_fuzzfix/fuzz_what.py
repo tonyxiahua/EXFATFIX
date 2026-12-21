@@ -1,6 +1,7 @@
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
 import os
 os.environ['EXES'] = 'x'; os.environ['SEED'] = '4'
-src = open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/tests/fuzz3.py').read().split('stat = {}; keep = []')[0]
+src = open((_EXFAT_STRESS_HOME + '/rv/tests/fuzz3.py')).read().split('stat = {}; keep = []')[0]
 exec(src)
 W4 = [l for l in lines(C + '/out/fuzz4.txt') if l.startswith('/Volumes')][-1]; B = C + '/fixtry/.build/debug/exfat-doctor'
 def fs(D): return {os.path.relpath(os.path.join(a, f), D): h(os.path.join(a, f)) for a, _, fl in os.walk(D) for f in fl}

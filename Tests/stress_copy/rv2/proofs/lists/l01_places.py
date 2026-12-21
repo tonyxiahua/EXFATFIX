@@ -1,5 +1,6 @@
 # --tag, one log folder for two copies, two disks of the same name after 1.2.1, lists of another copy, place.json missing
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 d = newdir('l01', SCR)
 def say(t, s, dst, log, r, tag='copy'):
     tr = truth(s, dst, log, r, tag=tag); ex = extra(s, dst)

@@ -1,10 +1,11 @@
 # world.py - a small world (source, copy, lists) for exfat-doctor: what a person and a disk can do to it, and what must be true
 # after every run.  Loaded with exec by machine.py and by the minimal scripts.  Writes only below the mount points of my
 # own RAM volumes (S/mnt/..) or below BASES given by the caller.  Nothing is deleted: what goes is moved to "away".
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import ctypes, hashlib, json, os, random, re, signal, stat, subprocess, sys, time, unicodedata
-M = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/machine'
-R2 = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/machine'
-S = '/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_machine'
+M = (_EXFAT_STRESS_HOME + '/machine')
+R2 = (_EXFAT_STRESS_HOME + '/machine')
+S = (_EXFAT_TEST_SCRATCH + '/me_machine')
 EXE = dict(real=R2 + '/exfat-doctor' + os.environ.get('XD_VERSION', ''), mini=M + '/exfat-doctor-mini' + os.environ.get('XD_VERSION', ''), old=R2 + '/exfat-doctor-121')      # XD_VERSION=_17d: those builds
 LIB = M + '/libfy.dylib'
 LOCKED, HIDDEN = stat.UF_IMMUTABLE, stat.UF_HIDDEN

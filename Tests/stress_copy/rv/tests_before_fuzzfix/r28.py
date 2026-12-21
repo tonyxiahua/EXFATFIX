@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read()); import unicodedata
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read()); exec(open(C + '/vol.py').read()); import unicodedata
 rnd = random.Random(128); W = place('r28', True); HEAD = 'status\tsize\tmtime\tbirthtime\tsrc_ino\tsha256\trelpath\tdst_relpath\tdst_mtime\tbad_bytes\n'
 def ex(img, n, extra=(), inj=None): r = go(['extract', W + '/' + img, W + '/out' + n, '--log', W + '/log' + n] + list(extra), inj); r.p = problems(W + '/log' + n, 'extract'); r.t = tree(W + '/out' + n) if os.path.exists(W + '/out' + n) else None; return r
 def line(r): return 'rc %s | %s%s | problems %s | files %s' % (r.rc, (r.out.strip().split('\n') or [''])[-1], (' ERR ' + r.err.strip()) if r.err.strip() else '', r.p, r.t)

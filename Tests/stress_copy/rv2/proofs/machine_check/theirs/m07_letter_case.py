@@ -1,7 +1,8 @@
 # A name differs only in its capital letters now (source), and the person has moved the copy of it away: the new file is copied to the same
 # place, but the old line of the list stays.  Every check calls the good new file wrong (MISMATCH / SIZE_DIFF), for ever.
 #   cd / && /usr/bin/python3 -I m07_letter_case.py
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/theirs/h.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/theirs/h.py')).read())
 c = Case('letter_case'); c.put('DCIM/IMG_1.JPG', data(1, 5000)); c.put('DCIM/IMG_2.JPG', data(2, 5000)); c.run('copy', verify=False)
 print('   the person sorts the copy (IMG_1.JPG goes to "best"), and on the source another picture gets the name img_1.jpg')
 os.makedirs(c.dst + '/best'); os.rename(c.dst + '/DCIM/IMG_1.JPG', c.dst + '/best/IMG_1.JPG')

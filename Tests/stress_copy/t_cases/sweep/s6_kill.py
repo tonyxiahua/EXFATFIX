@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/sweep/s.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/sweep/s.py')).read())
 # kill -9 / SIGTERM just before and just after every single call; then the same command again
 big = sys.argv[1] == 'big'; S = world(big); n = dict(src=256, dst=267, log=182) if big else dict(src=238, dst=239, log=157)
 def jobs(sig):

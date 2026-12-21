@@ -1,5 +1,6 @@
 # two disks of the same name into the same folder, as the app does it: JobPlace chooses the places, then the copier runs there
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 import re
 PROBE = os.environ['PROBE']
 d = newdir('own9', SCR); folder = d + '/Backup'; os.makedirs(folder); s1, s2 = d + '/one/LaCie', d + '/two/LaCie'

@@ -2,9 +2,10 @@
 #   machine.py play FIRST LAST PAR [profile]     plays the seeds FIRST..LAST-1, PAR at a time; failures go to out/fail_*.json
 #   machine.py replay FILE                        plays the recorded steps again
 #   machine.py shrink FILE                        makes them fewer while the same thing still goes wrong
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
 import concurrent.futures, itertools, multiprocessing, traceback
 _uniq = itertools.count()
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/machine/world.py').read())
+exec(open((_EXFAT_STRESS_HOME + '/machine/world.py')).read())
 OUT = M + '/out'; MNT = S + '/vol'
 B0 = 1_700_000_000; G = 10**9
 SMALL = [0, 0, 1, 5, 63, 64, 65, 200, 255, 256, 257, 700, 700, 4096, 8191, 8192, 8193, 10000, 20000, 32767]

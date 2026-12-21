@@ -1,6 +1,7 @@
 # Moves my detached test images from the startup disk to my folder on Rescue: big plain blocks, compared by SHA-256, only then taken away here
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import hashlib, os, sys, time
-P = "/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_mac/img"; M = "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac/" + sys.argv[1]; os.makedirs(M, exist_ok=True)
+P = (_EXFAT_TEST_SCRATCH + "/me_mac/img"); M = (_EXFAT_STRESS_HOME + "/mac/") + sys.argv[1]; os.makedirs(M, exist_ok=True)
 for n in sorted(os.listdir(P)):
     s = P + "/" + n; st = os.stat(s)
     if not n.endswith((".sparseimage", ".dmg")) or st.st_size > 5 << 30: continue

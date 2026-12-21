@@ -1,7 +1,8 @@
 # The copy goes to a network share, or comes from one: its size is another one at every look, there is no UUID, and macOS names it in different ways
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md")
 import hashlib, json, os, random, subprocess, sys, time
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/audit2/review/tests/h.py').read())
-LIB = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/fault/libfault3.dylib'; rnd = random.Random(7); bad = []
+exec(open((_EXFAT_STRESS_OLD + '/audit2/review/tests/h.py')).read())
+LIB = (_EXFAT_STRESS_HOME + '/fault/libfault3.dylib'); rnd = random.Random(7); bad = []
 def go(args, net, rules='', frm=None):
     e = dict(os.environ, DYLD_INSERT_LIBRARIES=LIB, NETSHARE=net, FAULTS=rules, NOUUID='1')
     if frm: e['NETFROM'] = frm

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # two files of the person in DEST: a.mov and "a (原来就在这里的 1).mov" (put aside by an earlier copy).  One look at the second fails at one moment.
 W = newdir('n08b', SCR + '/new'); src, dst, log = W + '/src', W + '/dst', W + '/log'; roots = dict(src=src, dst=dst, log=log)
 put(src, 'a.mov', b'from the disk'); put(dst, 'a.mov', b'mine, second version', 1.6e9); put(dst, 'a (原来就在这里的 1).mov', b'mine, first version', 1.5e9)

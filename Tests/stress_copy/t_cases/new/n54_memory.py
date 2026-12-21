@@ -1,8 +1,9 @@
 #!/usr/bin/python3 -I
 """n54_memory.py BINARY WORKDIR: files that another program keeps in memory can only be checked from there: is that said, and are they
 read again at the next check?  Then: many of them (as if the disk were always like that), errors in Chinese, --while PID."""
+import os as _os_env; _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import os, sys, subprocess, json, time, signal, glob
-EXE, W = sys.argv[1:3]; INC = '/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/inc/inc'
+EXE, W = sys.argv[1:3]; INC = (_EXFAT_TEST_SCRATCH + '/inc/inc')
 os.makedirs(W); bad = 0
 def ok(what, right, more=''):
     global bad; bad += not right; print('%s %s %s' % ('ok   ' if right else 'WRONG', what, more if not right or len(str(more)) < 120 else ''))

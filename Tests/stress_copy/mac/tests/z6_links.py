@@ -1,5 +1,6 @@
 # Symlinks with long, odd and changing targets; links and files whose names differ in case only; a link where a folder was
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 for name, base in (("APFS to HFS+", (AT, HT)), ("HFS+ to APFS", (HT, AT))):
     W = newdir("z6_links_src", base[0]); V = newdir("z6_links_dst", base[1]); S, D, LG = W + "/src", V + "/dst", V + "/log"; put(S + "/a.mov", b"a", 1760000000); print("==", name)

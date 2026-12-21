@@ -1,6 +1,7 @@
 # A few last questions: how SOURCE is spelled on later runs, two copies at once into one DEST, the top folder's own marks, DEST = the root of a disk,
 # verify on a disk that is mounted read-only, and what verify says when attributes or an empty folder are gone
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 which = sys.argv[1:]
 def want(n): return not which or n in which

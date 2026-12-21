@@ -1,5 +1,6 @@
 # a good copy from run 1; in run 2 the file is newer on the source, but cannot be read; from run 3 on it is left out (--skip).  Is the good copy still checked?
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 d = newdir('own5', SCR); s, t, l = d + '/src', d + '/dst', d + '/log'
 put(s, 'a.mov', b'a' * 5000); put(s, 'work.mov', b'first version ' * 500, mtime=1_700_000_000)
 r = new(s, t, l); print('1', brief(r)[:110])

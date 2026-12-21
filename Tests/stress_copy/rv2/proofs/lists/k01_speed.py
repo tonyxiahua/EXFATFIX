@@ -1,5 +1,6 @@
 # small files: how many per second, 1.2.2 against 1.2.1, in turns
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 where, n, size = (BASE if sys.argv[1] == 'hfs' else SCR), int(sys.argv[2]), int(sys.argv[3])
 d = newdir('k01_' + sys.argv[1], where)
 for i in range(4):

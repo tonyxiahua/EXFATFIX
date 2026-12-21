@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read())
 # R19 again: which timings lose a card's file although its own copy ended with rc 0?
 def clean(p): return [x for x in p if 'same_disk' not in x]
 for tag, size, ms, lead in (('big, card 2 slower', 80 << 20, (5, 120), 0.3), ('big, card 2 starts later', 80 << 20, (60, 60), 0.5), ('24 MB, card 2 slower', 24 << 20, (20, 200), 0.2), ('24 MB, same speed', 24 << 20, (60, 60), 0.1)):

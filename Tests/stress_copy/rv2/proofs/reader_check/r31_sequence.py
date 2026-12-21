@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # A picture sequence as a renderer writes it (every picture has the same size, ten a second).  It is copied.  On the source the first picture
 # is deleted and the others are numbered anew (2 becomes 1, 3 becomes 2 ...).  It is copied again.  A: that; B: two files that
 # were unpacked together: a.jpg is deleted, b.jpg gets its name.  C (control): the first picture is deleted only.

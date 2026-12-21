@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read())
 # R01: person puts the good file (same size, same date) where the copier left a damaged one
 W = place('r01'); rnd = random.Random(101); src, dst, log = W + '/src', W + '/dst', W + '/log'
 g1 = wr(src + '/A/clip.mov', rnd.randbytes(2_000_000)); g2 = wr(src + '/A/long.mov', rnd.randbytes(34 << 20)); wr(src + '/note.txt', b'n')

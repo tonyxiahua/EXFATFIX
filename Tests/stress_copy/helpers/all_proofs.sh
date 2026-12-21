@@ -1,6 +1,6 @@
 #!/bin/zsh
 # all_proofs.sh BINARY OUTDIR JOBS : every proof of the second review and of its counter-checks, without the random players
-BIN=$1; OUT=$2; J=$3; M=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine; H=$M/rv2/proofs
+BIN=$1; OUT=$2; J=$3; M=${EXFAT_STRESS_HOME:?}; H=$M/rv2/proofs
 cd /
 l=()
 for f in $H/reader/r*.py; do n=${f:t:r}; case $n in r20*|r24*|r25*|r28*|r34*|r07_power_cut|r38*|make*) ;; *) l+=reader/$n;; esac; done

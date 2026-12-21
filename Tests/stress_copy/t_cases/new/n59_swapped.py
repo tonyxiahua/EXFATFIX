@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # A complete copy must not make room for something that nobody has checked, or that is not what was looked at.
 # A: between the look at the file and its opening another file, as large and as old, takes its place (the older, shorter version was copied before).
 # B: two files change names with each other, and the disk with the copy writes one bit of a new copy wrong: the older copies have to be there still.

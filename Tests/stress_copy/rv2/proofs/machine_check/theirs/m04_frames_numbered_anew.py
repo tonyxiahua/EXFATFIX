@@ -2,7 +2,8 @@
 # The first copy is stopped in the middle.  Then the person deletes the first frame and numbers the others anew.  The next copy says 0,
 # but one frame - the first that had not been copied yet - is not in the copy: in its place lies the one that had this name before.
 #   cd / && /usr/bin/python3 -I m04_frames_numbered_anew.py
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/theirs/h.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/theirs/h.py')).read())
 c = Case('frames'); N = 12
 for i in range(1, N + 1): c.put('seq/f%04d.dng' % i, data(i, 6000), 1_700_000_000 + i // 24)
 c.run('copy', fx='op=open,root=src,ends=/src/seq/f0008.dng,skip=0,count=1,sig=9,err=0')     # (forced to quit; the stop button does the same)

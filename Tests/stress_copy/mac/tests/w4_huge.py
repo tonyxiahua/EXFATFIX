@@ -1,5 +1,6 @@
 # How long does throwing a very large file out of memory take (sparse file on APFS: needs no room), and does the mapping work at all
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 W = newdir("w4_huge", APFS + "/t")
 for tib in (0.1, 1, 8):
