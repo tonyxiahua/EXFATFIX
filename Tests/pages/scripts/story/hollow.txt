@@ -1,0 +1,28 @@
+# eleven folders that the Mac does not open, and nothing in them on the disk: read once more, then the person is asked (DISK: hollow)
+see 先别往这块盘里存东西 | 30
+click 开始体检
+see 11 个文件夹打不开 | 90
+rest 1
+pic 1_result
+click 拷到另一块盘
+see 拷到哪块盘 | 10
+click 新盘
+rest 1
+run echo "slow /素材盘/ 400" >> "$VM_FAULTS"
+click 开始拷
+see 拷完再直接从盘上读 | 60
+pic 2_copying
+run grep -v slow "$VM_FAULTS" > "$VM_FAULTS.new"; cat "$VM_FAULTS.new" > "$VM_FAULTS"
+see 还差 11 项 | 240
+rest 1
+pic 3_lacking
+click 读出来
+see 看过了 | 120
+rest 1
+say
+pic 4_asked
+click 看过了
+see 能救的都拷好了 | 20
+rest 1
+say
+pic 5_done

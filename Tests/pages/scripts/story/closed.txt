@@ -1,0 +1,17 @@
+# three folders that the Mac does not open, and what is in them was read out first: no alarm while the rest is copied (DISK: hollow3)
+see 先别往这块盘里存东西 | 30
+click 开始体检
+see 能救出来 | 90
+click 拷到另一块盘
+see 拷到哪块盘 | 10
+click 新盘
+rest 1
+run echo "slow /素材盘/ 400" >> "$VM_FAULTS"
+click 开始拷
+see 前面已经读出来了 | 120
+pic 1_copying
+say
+run grep -v slow "$VM_FAULTS" > "$VM_FAULTS.new"; cat "$VM_FAULTS.new" > "$VM_FAULTS"
+see 都拷好了 | 240
+rest 1
+pic 2_done

@@ -1,0 +1,15 @@
+exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+W = place('r38', True); rnd = random.Random(138)
+def run(tag, cs, n, chain):
+    v = Vol('%s/%s.img' % (W, tag), size=96 << 20 if cs == 512 else 256 << 20, cs=cs); tail = v.file('LAST.JPG', b'the last photo' * 60)
+    v.root(v.folder('100', b''.join(ent('IMG_%06d.JPG' % i) for i in range(n - 1)) + tail, chain=chain)); v.done(); cl = -(-(n * 96) // cs)
+    r = go(['check', '%s/%s.img' % (W, tag), '--json', '%s/%s.json' % (W, tag)]); j = json.loads(rd('%s/%s.json' % (W, tag)))
+    say('== %s: cluster %d, %d files, %d clusters of entries, chain=%s: check rc %d, files %d, unread %d, walk %s, unclaimed %d' % (tag, cs, n, cl, chain, r.rc, j['totals']['files'], j['unreadFolders'], [(p['kind'], p['detail']) for p in j['walkProblems']], j['unclaimedBytes']))
+    L = '%s/%s_clog' % (W, tag); os.makedirs(L)
+    with open(L + '/copy.manifest.tsv', 'w') as f:
+        f.write('status\tsize\tmtime\tbirthtime\tsrc_ino\tsha256\trelpath\tdst_relpath\tdst_mtime\tbad_bytes\n')
+        for i in range(n - 60): f.write('OK\t0\t1700000000\t1700000000\t9\t-\t100/IMG_%06d.JPG\t100/IMG_%06d.JPG\t1700000000.000\t0\n' % (i, i))
+    json.dump(dict(finished=True, code=0, problems=0, when=''), open(L + '/copy.result.json', 'w'))
+    r = go(['extract', '%s/%s.img' % (W, tag), '%s/%s_out' % (W, tag), '--log', '%s/%s_log' % (W, tag), '--copied', L + '/copy.manifest.tsv'])
+    say('   extract --copied (60 files lacking): rc', r.rc, r.out.strip().split('\n')[-1], problems('%s/%s_log' % (W, tag), 'extract'), 'LAST.JPG there:', os.path.exists('%s/%s_out/100/LAST.JPG' % (W, tag)))
+run('c512_contig', 512, 23000, False); run('c512_chain', 512, 23000, True); run('c4096_contig', 4096, 180000, False); say(W)

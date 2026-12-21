@@ -48,7 +48,7 @@ swift build -c release --product exfat-doctor
 
 自检不装载任何东西，不碰任何真的盘，不用管理员密码。它自己造一个 16 TiB 以上的测试盘（稀疏文件，实际只占几百 MB）和各种坏法的测试文件，把体检、读出、拷贝、核对、文件检查、修视频各跑一遍，逐项打分。
 
-打包成应用：先用 `scripts/build_video_tools.sh` 编出两个视频小程序，再运行 `scripts/build_app.sh`。细节见 [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md)。
+加上 `--helpers VideoTools/bin` 才会跑全“修视频”部分。打包成应用：`scripts/build_app.sh`（结果在 `dist/`）。打包好的在 [Releases](https://github.com/tonyxiahua/EXFATFIX/releases)。细节见 [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md)。
 
 ## 文档
 
