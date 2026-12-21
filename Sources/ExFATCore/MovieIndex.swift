@@ -93,6 +93,10 @@ struct SampleTable {
     var delays: [Run] = []
     /// the numbers (from 1) of the pictures that can be shown without the ones before; nil: all of them
     var keys: [UInt32]?
+    /// which description each sample has (0: none) of how decoding starts there ('sync'), or how much before it has to be
+    /// decoded, too ('roll', 'prol').  Without them Apple's programs cannot jump to some pictures, and play AAC too early.
+    var groups: [BoxType: [Run]] = [:]
+    static let groupKinds: [BoxType] = ["sync", "roll", "prol"]
 
     /// the time all samples last together, in the track's own units
     var span: Int { Int(near: durations.reduce(0.0) { $0 + Double($1.count) * Double($1.value) }) }
@@ -146,12 +150,20 @@ struct SampleTable {
     /// from the first byte to behind the last one
     var place: (from: UInt64, to: UInt64)? {
         var r: (UInt64, UInt64)?
-        eachChunk { c, _, n in r = (min(r?.0 ?? .max, c.offset), max(r?.1 ?? 0, c.offset &+ n)) }
+        eachChunk { c, _, n in
+            let (e, over) = c.offset.addingReportingOverflow(n)
+            r = (min(r?.0 ?? .max, c.offset), over ? .max : max(r?.1 ?? 0, e))
+        }
         return r
     }
 
     /// One more sample in a chunk of its own.
     mutating func add(at offset: UInt64, size: UInt32, lasting: Int) {
+        if constantSize > 0 {                               // from now on every sample has a size of its own
+            sizes = [UInt32](repeating: UInt32(clamping: frameBytes), count: count)
+            constantSize = 0
+            frameBytes = 0
+        }
         chunks.append(Chunk(offset: offset, count: 1))
         sizes.append(size)
         count += 1
@@ -207,6 +219,31 @@ struct SampleTable {
         if count < 1 << 26, d.contains(where: { $0.value != 0 }) { delays = d }
         if let ss = stbl["stss"]?.body {
             keys = (0 ..< min(Int(mb32(ss, 4)), max(0, ss.count - 8) / 4)).map { mb32(ss, 8 + 4 * $0) }
+        }
+        join(stbl.all("sbgp"), from: 0)
+    }
+
+    /// Adds the boxes 'sbgp' that describe the samples from number `first` (from 0) on.
+    mutating func join(_ boxes: [MovieBox], from first: Int) {
+        var new: [BoxType: [Run]] = [:]
+        for b in boxes.map(\.body) {
+            let kind = BoxType(mb32(b, 4)), at = b.first == 1 ? 12 : 8
+            guard Self.groupKinds.contains(kind) else { continue }
+            var runs: [Run] = [], left = count - first
+            for i in 0 ..< min(Int(mb32(b, at)), max(0, b.count - at - 4) / 8) where left > 0 {
+                let n = min(left, Int(mb32(b, at + 4 + 8 * i))), group = Int(mb32(b, at + 8 + 8 * i))
+                // (from here on a number means a list in the fragment itself, which is not kept)
+                Self.add(n, group < 0x1_0000 ? group : 0, to: &runs)
+                left -= n
+            }
+            Self.add(left, 0, to: &runs)
+            new[kind] = runs
+        }
+        for kind in Self.groupKinds where new[kind] != nil || groups[kind] != nil {
+            var all = groups[kind] ?? []
+            if all.isEmpty { Self.add(first, 0, to: &all) }
+            for r in new[kind] ?? [Run(count: count - first, value: 0)] { Self.add(r.count, r.value, to: &all) }
+            groups[kind] = all
         }
     }
 
@@ -268,7 +305,7 @@ struct MovieTrack {
             for _ in 0 ..< min(Int(mb32(el, 4)), max(0, el.count - 8) / (wide ? 20 : 12)) {
                 let d = wide ? Int(clamping: mb64(el, p)) : Int(mb32(el, p))
                 let t = wide ? Int(Int64(bitPattern: mb64(el, p + 8))) : Int(Int32(bitPattern: mb32(el, p + 4)))
-                if t >= 0 { mediaTime = t; break }
+                if t >= 0 { mediaTime = min(t, 1 << 40); break }
                 lead = min(lead + min(d, 1 << 40), 1 << 40)
                 p += wide ? 20 : 12
             }
@@ -309,6 +346,28 @@ struct MovieIndex {
         }
     }
 
+    /// Says how the pictures are turned when they are shown: 0, 90, 180 or 270 degrees.
+    mutating func turn(_ track: Int, _ degrees: Int) {
+        let traks = boxes.indices.filter { boxes[$0].type == "trak" }
+        guard track < traks.count, let k = boxes[traks[track]].kids?.firstIndex(where: { $0.type == "tkhd" }) else { return }
+        var b = boxes[traks[track]].kids![k].body
+        let at = b.first == 1 ? 52 : 40
+        guard b.count >= at + 44 else { return }
+        let w = Int32(bitPattern: mb32(b, at + 36)), h = Int32(bitPattern: mb32(b, at + 40)), one: Int32 = 1 << 16
+        let m: [Int32]
+        switch degrees {
+        case 0: m = [one, 0, 0, 0, one, 0, 0, 0]
+        case 90: m = [0, one, 0, -one, 0, 0, h, 0]
+        case 180: m = [-one, 0, 0, 0, -one, 0, w, h]
+        case 270: m = [0, -one, 0, one, 0, 0, 0, w]
+        default: return
+        }
+        var new: [UInt8] = []
+        for v in m + [1 << 30] { new.append32(UInt32(bitPattern: v)) }
+        b.replaceSubrange(at ..< at + 36, with: new)
+        boxes[traks[track]].kids![k].body = b
+    }
+
     /// the index of a whole file; nil: it has none
     static func of(_ f: MediaFile) throws -> MovieIndex? {
         guard let m = try MovieFile.boxes(f).first(where: { $0.type == "moov" }), m.end <= f.size, m.end - m.start <= 512 << 20 else { return nil }
@@ -333,11 +392,13 @@ struct MovieIndex {
             if flags & 0x10 != 0 { u.size = Int(next()) }
             if flags & 0x20 != 0 { u.flags = next() }
             var place = base
+            let before = new[k].samples.count
             for run in traf.all("trun") {
-                guard new[k].samples.add(run: run.body, base: base, place: &place, description: u.description, duration: u.duration,
+                guard new[k].samples.add(run: run.body, base: base, place: &place, room: at, description: u.description, duration: u.duration,
                                          size: u.size, flags: u.flags, sound: new[k].handler == "soun") else { return false }
             }
             if !new[k].samples.delays.contains(where: { $0.value != 0 }) { new[k].samples.delays = [] }
+            new[k].samples.join(traf.all("sbgp"), from: before)
         }
         tracks = new
         return true
@@ -345,8 +406,8 @@ struct MovieIndex {
 }
 
 private extension SampleTable {
-    /// One 'trun' box: a chunk.
-    mutating func add(run b: [UInt8], base: UInt64, place: inout UInt64, description: Int, duration: Int, size: Int, flags: UInt32, sound: Bool) -> Bool {
+    /// One 'trun' box: a chunk.  `room`: so many bytes are there for all samples.
+    mutating func add(run b: [UInt8], base: UInt64, place: inout UInt64, room: UInt64, description: Int, duration: Int, size: Int, flags: UInt32, sound: Bool) -> Bool {
         let has = mb32(b, 0) & 0xFF_FFFF
         let n = Int(mb32(b, 4))
         var p = 8
@@ -360,9 +421,11 @@ private extension SampleTable {
         let fields = [0x100, 0x200, 0x400, 0x800].filter { has & UInt32($0) != 0 }.count
         guard n > 0 else { return true }
         guard n < 1 << (sound ? 28 : 24), fields == 0 || n <= (b.count - p) / (4 * fields) else { return false }
+        // (every one needs a byte at least: a damaged number would cost gigabytes of memory)
+        guard UInt64(count + n) <= room else { return false }
         if count == 0, has & 0x200 == 0, size > 0 { constantSize = size; frameBytes = size }
         if fields == 0, constantSize > 0, size == constantSize || size == frameBytes {
-            if !sound { mark(keyed: first ?? flags, then: flags, n) }       // all samples alike
+            if !sound || keys != nil { mark(keyed: first ?? flags, then: flags, n) }       // all samples alike
             chunks.append(Chunk(offset: place, count: n, description: description))
             Self.add(n, duration, to: &durations)
             if !delays.isEmpty { Self.add(n, 0, to: &delays) }
@@ -386,7 +449,7 @@ private extension SampleTable {
             var fl = i == 0 ? first ?? flags : flags
             if has & 0x400 != 0 { fl = next() }
             let late = has & 0x800 != 0 ? Int(Int32(bitPattern: next())) : 0
-            if !sound { mark(keyed: fl, then: fl, 1) }
+            if !sound || keys != nil { mark(keyed: fl, then: fl, 1) }
             sizes.append(s)
             Self.add(1, d, to: &durations)
             if has & 0x800 != 0 || !delays.isEmpty { Self.add(1, late, to: &delays) }
@@ -415,7 +478,7 @@ enum MovieFile {
     static func boxes(_ f: MediaFile, limit: Int = 100_000) throws -> [Box] {
         var out: [Box] = []
         var pos: UInt64 = 0
-        while pos + 8 <= f.size, out.count < limit {
+        while f.size >= 8, pos <= f.size - 8, out.count < limit {
             let h = try f.read(pos, 16)
             var n = UInt64(mb32(h, 0)), head = 8
             if n == 1 { n = mb64(h, 8); head = 16 } else if n == 0 { n = f.size - pos }
@@ -458,7 +521,7 @@ extension MovieIndex {
                 let lead = max(0, Int(near: new.lead * Double(timescale)))
                 let shown = Self.scale(max(0, new.samples.shownEnd - new.mediaTime), timescale, ts)
                 longest = max(longest, lead + shown)
-                out.append(trak(b, new, ts, lead: lead, shown: shown, created: created, others: ids))
+                out.append(trak(b, new, ts, lead: lead, shown: shown, created: created, others: ids, notes: notes))
             case "mvex", "free", "skip", "wide": continue           // the new file has no fragments
             case "udta", "meta": if notes { out.append(b) }
             default: out.append(b)
@@ -474,7 +537,7 @@ extension MovieIndex {
 
     private static func scale(_ v: Int, _ a: Int, _ b: Int) -> Int { Int(near: Double(v) * Double(a) / Double(max(1, b))) }
 
-    private func trak(_ b: MovieBox, _ new: NewTrack, _ ts: Int, lead: Int, shown: Int, created: UInt64?, others: Set<UInt32>) -> MovieBox {
+    private func trak(_ b: MovieBox, _ new: NewTrack, _ ts: Int, lead: Int, shown: Int, created: UInt64?, others: Set<UInt32>, notes: Bool) -> MovieBox {
         var edits: [(Int, Int)] = lead > 0 ? [(lead, -1)] : []
         edits.append((shown, max(0, new.mediaTime)))
         let wide = edits.contains { $0.0 > Int(UInt32.max) || $0.1 > Int(Int32.max) }
@@ -515,6 +578,7 @@ extension MovieIndex {
                     m.kids![i].kids![j] = new.samples.written(after: m.kids![i].kids![j])
                 }
                 kids.append(m)
+            case "meta", "udta": if notes { kids.append(k) }         // (lens and the like: those of the reference)
             default: kids.append(k)
             }
         }
@@ -563,6 +627,22 @@ private extension SampleTable {
             kids.append(full("stss") { b in
                 b.append32(UInt32(keys.count))
                 for k in keys { b.append32(k) }
+            })
+        }
+        for kind in Self.groupKinds {
+            guard let says = old.all("sgpd").first(where: { BoxType(mb32($0.body, 4)) == kind }) else { continue }
+            // a table made from nothing (not from the spare index): the old one tells only when it says the same of all samples
+            var of = groups[kind] ?? []
+            if of.isEmpty, let b = old.all("sbgp").first(where: { BoxType(mb32($0.body, 4)) == kind })?.body, b.first == 0, mb32(b, 8) == 1 { of = [Run(count: count, value: Int(mb32(b, 16)))] }
+            var fit: [Run] = [], left = count
+            for r in of where left > 0 { Self.add(min(left, r.count), r.value, to: &fit); left -= min(left, r.count) }
+            Self.add(left, 0, to: &fit)
+            guard fit.contains(where: { $0.value != 0 }) else { continue }
+            kids.append(says)
+            kids.append(full("sbgp") { b in
+                b.append32(kind.code)
+                b.append32(UInt32(fit.count))
+                for r in fit { b.append32(UInt32(clamping: r.count)); b.append32(UInt32(clamping: r.value)) }
             })
         }
         kids.append(full("stsc") { b in

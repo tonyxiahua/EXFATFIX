@@ -13,6 +13,16 @@ struct SampleRecording {
     /// behind the spare indexes, if there are any
     var spares: [Int] = []
 
+    /// where each picture lies
+    var pictures: [Range<Int>] {
+        var out: [Range<Int>] = []
+        tables[0].eachChunk { c, first, _ in
+            var at = Int(c.offset)
+            for n in tables[0].sizes[first ..< first + c.count] { out.append(at ..< at + Int(n)); at += Int(n) }
+        }
+        return out
+    }
+
     /// One picture or piece of sound, coded.
     struct Sample { var bytes: [UInt8]; var lasting: Int; var late = 0; var key = true }
 
@@ -47,6 +57,23 @@ struct SampleRecording {
                                       late: k < late.count ? late[k] : 0, key: keys?.contains(UInt32(k + 1)) ?? true))
             }
         }
+
+        /// only the first n
+        func first(_ n: Int) -> Takes {
+            var t = self
+            t.samples = Array(samples.prefix(n))
+            return t
+        }
+        /// ProRes pictures say how fast they follow each other, and how their colours are meant: here other numbers are put in
+        func saying(rate code: UInt8? = nil, lasting: Int? = nil, colours: [UInt8]? = nil) -> Takes {
+            var t = self
+            for k in t.samples.indices {
+                if let code { t.samples[k].bytes[21] = t.samples[k].bytes[21] & 0xF0 | code }
+                if let lasting { t.samples[k].lasting = lasting }
+                if let colours { t.samples[k].bytes.replaceSubrange(22 ..< 25, with: colours) }
+            }
+            return t
+        }
     }
 
     // MARK: building
@@ -69,14 +96,29 @@ struct SampleRecording {
             if s.key { tables[t].keys = (tables[t].keys ?? []) + [UInt32(tables[t].count)] }
             out += s.bytes
         }
-        /// n moments of plain sound: noise, never silent at its end
+        /// n moments of plain sound: a tone and a little noise, never silent at its end.  Every value has two or four bytes, the high
+        /// one last.
         mutating func sound(_ t: Int, _ n: Int, _ bytes: Int, silent: Bool = false) {
+            let before = tables[t].count, wide = bytes == 4 ? 2 : 4
             tables[t].chunks.append(.init(offset: UInt64(out.count), count: n))
             tables[t].constantSize = bytes
             tables[t].frameBytes = bytes
             tables[t].count += n
             SampleTable.add(n, 1, to: &tables[t].durations)
-            out += silent ? [UInt8](repeating: 0, count: n * bytes) : rnd.bytes(n * bytes).map { $0 | 1 }
+            guard !silent else { out += [UInt8](repeating: 0, count: n * bytes); return }
+            var b = rnd.bytes(n * bytes)
+            for k in 0 ..< n {
+                let high = UInt8(bitPattern: Int8(40 * sin(2 * .pi * 440 * Double(before + k) / 48_000)))
+                for i in stride(from: k * bytes, to: (k + 1) * bytes, by: wide) { b[i] |= 1; b[i + wide - 1] = high }
+            }
+            out += b
+        }
+        /// the last piece lasts so much longer
+        mutating func longer(_ t: Int, _ more: Int) {
+            guard let l = tables[t].durations.last else { return }
+            tables[t].durations[tables[t].durations.count - 1].count -= 1
+            tables[t].durations.removeAll { $0.count == 0 }
+            SampleTable.add(1, l.value + more, to: &tables[t].durations)
         }
         mutating func border() { out += [UInt8](repeating: 0, count: (16384 - out.count % 16384) % 16384) }
         /// as an index wants it: no list where all are alike
@@ -133,18 +175,23 @@ struct SampleRecording {
         return m
     }
 
+    /// How a track is written: in units of its own, starting later than the picture, or with so many units in front that are not played.
+    private struct Style { var timescale: Int?; var later = 0.0; var skipped = 0 }
+
     /// The box 'mdat' gets its length, the index goes behind it.
-    private static func whole(_ c: Composer, mdat: Int, _ index: MovieIndex, timescales: [Int?], spares: [Int] = []) -> SampleRecording {
+    private static func whole(_ c: Composer, mdat: Int, _ index: MovieIndex, _ styles: [Style], spares: [Int] = []) -> SampleRecording {
         var out = c.out
         let tables = c.finished()
         var n: [UInt8] = []
         n.append32(UInt32(out.count - mdat))
         out.replaceSubrange(mdat ..< mdat + 4, with: n)
-        out += index.written(plan(tables, timescales), created: 3_800_000_000, notes: true)
+        out += index.written(plan(tables, styles), created: 3_800_000_000, notes: true)
         return SampleRecording(bytes: out, tables: tables, spares: spares)
     }
-    private static func plan(_ tables: [SampleTable], _ timescales: [Int?]) -> [NewTrack] {
-        tables.indices.filter { tables[$0].count > 0 }.map { NewTrack(track: $0, samples: tables[$0], timescale: timescales[$0]) }
+    private static func plan(_ tables: [SampleTable], _ styles: [Style]) -> [NewTrack] {
+        tables.indices.filter { tables[$0].count > 0 }.map {
+            NewTrack(track: $0, samples: tables[$0], timescale: styles[$0].timescale, lead: styles[$0].later, mediaTime: styles[$0].skipped)
+        }
     }
 
     // MARK: DJI
@@ -160,46 +207,77 @@ struct SampleRecording {
     private static func field(_ n: Int, _ v: Int) -> [UInt8] { number(UInt64(n << 3)) + number(UInt64(v)) }
     private static func field(_ n: Int, _ v: Float) -> [UInt8] { number(UInt64(n << 3 | 5)) + (0 ..< 4).map { UInt8(truncatingIfNeeded: v.bitPattern >> UInt32(8 * $0)) } }
 
-    /// In front of every picture two notes; the sound right behind a picture, half a second after its moment; one timecode at
-    /// the start.  Tracks: picture, sound, notes, notes, timecode.
-    static func dji(_ v: Takes, _ a: Takes, width: Int, height: Int, rate: Double, seed: UInt64) throws -> SampleRecording {
+    /// What one camera or recording has that another one has not.
+    struct Camera {
+        /// the camera's clock when the recording starts, in microseconds
+        var clock = 71_300_000
+        var model = "dvtm_test.proto"
+        var bits = 8
+        /// how it was held: the number the model has for it, and the degrees the picture is turned when it is shown
+        var held: (number: Int, degrees: Int)?
+        /// the camera could not keep up: behind this picture so many pieces of sound are left out
+        var missed: (picture: Int, pieces: Int)?
+        /// a program has put the recording together anew: some notes lie behind their picture
+        var edited = false
+        /// the sound is written so many seconds after its moment; action cameras are ahead of it: -1
+        var late = 0.5
+    }
+
+    /// In front of every picture two notes, the first one with the camera's clock and the number of the picture; the sound right behind
+    /// a picture, usually half a second after its moment; one timecode at the start.  Tracks: picture, sound if there is any, notes, notes,
+    /// timecode.
+    static func dji(_ v: Takes, _ a: Takes?, width: Int, height: Int, rate: Double, camera: Camera = Camera(), seed: UInt64) throws -> SampleRecording {
         let picture = v.track.box
         var time: [UInt8] = [0, 0, 0, 0, 0, 0, 0, 0]
         time.append32(30); time.append32(1); time += [30, 0]
-        let m = try index(v.movie, [picture, a.track.box, track("meta", "djmd", [], after: picture), track("meta", "dbgi", [], after: picture),
-                                    track("tmcd", "tmcd", time, after: picture)])
+        let boxes = [picture] + (a.map { [$0.track.box] } ?? [])
+            + [track("meta", "djmd", [], after: picture), track("meta", "dbgi", [], after: picture), track("tmcd", "tmcd", time, after: picture)]
+        var m = try index(v.movie, boxes)
+        if let held = camera.held { m.turn(0, held.degrees) }
+        let note = boxes.count - 3
         let front = box("ftyp", words("isom") + [0, 0, 2, 0] + words("isom", "iso2", "mp41")) + box("free", []) + box("free", [UInt8](repeating: 0, count: 460))
-        var c = Composer(front + words(BoxType(0), "mdat"), tracks: 5, seed: seed)
+        var c = Composer(front + words(BoxType(0), "mdat"), tracks: boxes.count, seed: seed)
         let lasting = v.samples[0].lasting
-        let second = Double(v.track.timescale), piece = Double(a.samples[0].lasting) / Double(a.track.timescale)
+        let second = Double(v.track.timescale), piece = a.map { Double($0.samples[0].lasting) / Double($0.track.timescale) } ?? 1
+        let held = camera.held.map { field(1, $0.number) } ?? []
         var heard = 0
         for (k, s) in v.samples.enumerated() {
-            var note = field(3, field(1, k + 1) + field(2, k * 33_333) + field(3, c.rnd.bytes(30 + Int(c.rnd.next() % 40))))
+            // (a number that is 0 is left out)
+            let clock = (k > 0 ? field(1, k) : []) + field(2, camera.clock + Int(Double(k * lasting) / second * 1e6))
+            var first = field(3, field(1, clock) + field(3, c.rnd.bytes(30 + Int(c.rnd.next() % 40))))
             if k == 0 {
-                note = field(1, field(1, field(1, Array("dvtm_test.proto".utf8)) + field(10, Array("DJI TestCam4".utf8))))
-                    + field(2, field(3, field(1, width) + field(2, height) + field(3, Float(rate)) + field(5, 8) + field(8, v.track.codec == "hvc1" ? 1 : 0))) + note
+                first = field(1, field(1, field(1, Array(camera.model.utf8)) + field(10, Array("DJI TestCam4".utf8))) + (camera.model == "dvtm_ac103.proto" ? field(9, held) : []))
+                    + field(2, field(3, field(1, width) + field(2, height) + field(3, Float(rate)) + field(5, camera.bits) + field(8, v.track.codec == "hvc1" ? 1 : 0))
+                            + (camera.model == "dvtm_PP-101.proto" ? field(5, held) : [])) + first
             }
-            c.put(2, Sample(bytes: note, lasting: lasting))
-            c.put(3, Sample(bytes: field(1, field(1, k + 1) + field(2, c.rnd.bytes(80 + Int(c.rnd.next() % 200)))), lasting: lasting))
-            if k == 0 { c.put(4, Sample(bytes: [0, 0, 0, 0], lasting: lasting * v.samples.count)) }
-            c.put(0, s)
-            if k % 15 == 14 || k == v.samples.count - 1 {
-                let until = k == v.samples.count - 1 ? a.samples.count : min(a.samples.count, Int((Double((k - 14) * lasting) / second / piece)))
+            let late = camera.edited && k % 4 == 2
+            if late { c.put(0, s) }
+            c.put(note, Sample(bytes: first, lasting: lasting))
+            c.put(note + 1, Sample(bytes: field(1, field(1, k + 1) + field(2, c.rnd.bytes(80 + Int(c.rnd.next() % 200)))), lasting: lasting))
+            if k == 0 { c.put(note + 2, Sample(bytes: [0, 0, 0, 0], lasting: lasting * v.samples.count)) }
+            if !late { c.put(0, s) }
+            if let a {
+                let over = Double((k + 1) * lasting) / second
+                let until = k == v.samples.count - 1 ? a.samples.count : min(a.samples.count, Int(max(0, over - camera.late) / piece))
                 for n in heard ..< max(heard, until) { c.put(1, a.samples[n], chunk: n == heard) }
                 heard = max(heard, until)
+                if let gap = camera.missed, gap.picture == k {
+                    heard += gap.pieces
+                    c.longer(1, gap.pieces * a.samples[0].lasting)
+                }
             }
         }
-        return whole(c, mdat: front.count, m, timescales: [nil, nil, nil, nil, nil])
+        return whole(c, mdat: front.count, m, boxes.map { _ in Style() })
     }
 
     // MARK: iPhone
 
     /// Behind `spares` pictures there is a spare index: first a whole one, then what has come since.
-    private static func spare(_ c: inout Composer, _ m: MovieIndex, _ timescales: [Int?], _ old: inout [SampleTable], number: Int) {
+    private static func spare(_ c: inout Composer, _ m: MovieIndex, _ styles: [Style], _ old: inout [SampleTable], number: Int) {
         let now = c.finished()
         var b: [UInt8] = []
         if number == 0 {
-            let moov = m.written(plan(now, timescales), created: 3_800_000_000, notes: true)
+            let moov = m.written(plan(now, styles), created: 3_800_000_000, notes: true)
             var top = MovieBox.read(moov, 0, moov.count)[0]
             top.type = "hoov"
             var extends: [MovieBox] = []
@@ -244,31 +322,37 @@ struct SampleRecording {
     }
 
     /// ProRes: everything starts at a multiple of 16 KB, the sound is plain.  `spares`: behind so many pictures there is a spare
-    /// index.  `own`: as the phone's own camera does it - two sound tracks, the first piece of any length, and notes.
+    /// index.  `own`: as the phone's own camera does it - two sound tracks, the first piece of any length, and notes.  `still`: this
+    /// picture stays so many pictures longer, and the sound goes on.
     /// Tracks: picture, sound, or picture, sound, sound, notes.
-    static func phoneProRes(_ v: Takes, own: Bool, spares: [Int], silentAt: Int? = nil, seed: UInt64) throws -> SampleRecording {
+    static func phoneProRes(_ v: Takes, own: Bool, spares: [Int], silentAt: Int? = nil, still: (picture: Int, pictures: Int)? = nil, seed: UInt64) throws -> SampleRecording {
         let picture = v.track.box
         let sounds = own ? [8, 16] : [4]
         var boxes = [picture]
         for n in sounds { boxes.append(track("soun", "lpcm", plainSound(channels: n == 16 ? 4 : 2, bits: n == 4 ? 16 : 32), after: picture)) }
         if own { boxes.append(track("meta", "mebx", [], after: picture)) }
         let m = try index(v.movie, boxes)
-        let timescales: [Int?] = own ? [nil, 48_000, 48_000, nil] : [nil, 48_000]
+        // (the phone's own camera starts with the sound a moment before the first picture)
+        let early = own ? 1200 : 0, one = Style(timescale: 48_000, skipped: early)
+        let styles = own ? [Style(), one, one, Style()] : [Style(), one]
         let front = box("ftyp", words("qt  ", BoxType(0), "qt  ")) + box("wide", [])
         var c = Composer(front + words(BoxType(0), "mdat"), tracks: boxes.count, seed: seed)
         var old = c.tables
-        var heard = 0, done = 0
+        var heard = -early, done = 0
         var behind: [Int] = []
         let perPicture = Double(v.samples[0].lasting) / Double(v.track.timescale) * 48_000
+        let round = max(1, Int(near: 24_000 / perPicture))          // sound comes every half second
+        var longer = 0
         for (k, s) in v.samples.enumerated() {
             c.border()
-            c.put(0, s)
-            if k % 15 == 14 || k == v.samples.count - 1 {
+            if let still, still.picture == k { longer = still.pictures }
+            c.put(0, Sample(bytes: s.bytes, lasting: s.lasting * (still?.picture == k ? 1 + longer : 1), late: s.late, key: s.key))
+            if k % round == round - 1 || k == v.samples.count - 1 {
                 // multiples of 1104 moments, so that the sound is never behind the picture
-                let missing = Double(k + 1) * perPicture - Double(heard)
+                let missing = Double(k + 1 + longer) * perPicture - Double(heard)
                 var n = max(1, Int((missing / 1104).rounded(.up))) * 1104
-                if own, heard == 0 { n -= 232 }
-                for (i, b) in sounds.enumerated() { c.border(); c.sound(1 + i, n, b, silent: k / 15 == silentAt) }
+                if own, heard < 0 { n -= 232 }
+                for (i, b) in sounds.enumerated() { c.border(); c.sound(1 + i, n, b, silent: k / round == silentAt) }
                 heard += n
                 if own {
                     c.border()
@@ -276,23 +360,23 @@ struct SampleRecording {
                         var note: [UInt8] = []
                         note.append32(24); note.append32(1)
                         note += c.rnd.bytes(16)
-                        c.put(3, Sample(bytes: note, lasting: s.lasting * 5), chunk: i == 0)
+                        c.put(3, Sample(bytes: note, lasting: s.lasting * round / 3), chunk: i == 0)
                     }
                 }
             }
             if done < spares.count, k + 1 == spares[done] {
                 c.border()
-                spare(&c, m, timescales, &old, number: done)
+                spare(&c, m, styles, &old, number: done)
                 behind.append(c.out.count)
                 done += 1
             }
         }
-        return whole(c, mdat: front.count, m, timescales: timescales, spares: behind)
+        return whole(c, mdat: front.count, m, styles, spares: behind)
     }
 
     /// The usual video of a phone: half a second of pictures, then half a second of sound.  Tracks: picture, sound.
     static func phone(_ v: Takes, _ a: Takes, spares: [Int], seed: UInt64) throws -> SampleRecording {
-        let m = try index(v.movie, [v.track.box, a.track.box])
+        let m = try index(v.movie, [v.track.box, a.track.box]), styles = [Style(), Style(later: 0.04)]
         let front = box("ftyp", words("qt  ", BoxType(0), "qt  ")) + box("wide", [])
         var c = Composer(front + words(BoxType(0), "mdat"), tracks: 2, seed: seed)
         var old = c.tables
@@ -307,12 +391,12 @@ struct SampleRecording {
                 heard = max(heard, until)
             }
             if done < spares.count, k + 1 == spares[done] {
-                spare(&c, m, [nil, nil], &old, number: done)
+                spare(&c, m, styles, &old, number: done)
                 behind.append(c.out.count)
                 done += 1
             }
         }
-        return whole(c, mdat: front.count, m, timescales: [nil, nil], spares: behind)
+        return whole(c, mdat: front.count, m, styles, spares: behind)
     }
 
     // MARK: comparing
@@ -362,37 +446,69 @@ struct SampleRecording {
         return nil
     }
 
-    /// For a copy in which something is missing in the middle: how many of this recording's pictures are in it, how many of its
-    /// pictures and pieces of sound are none, and how far picture and sound are apart behind `hole`, in seconds - both the
-    /// usual piece and the worst one.
-    func steps(_ fixed: String, behind hole: Int) -> (pictures: Int, foreign: Int, usual: Double, worst: Double)? {
-        guard let f = try? MediaFile(path: fixed), let new = try? MovieIndex.of(f), let mine = MovieIndex.inside(bytes) else { return nil }
-        func moments(_ m: MovieIndex, _ h: BoxType) -> [UInt64: Double] {
-            guard let t = m.tracks.first(where: { $0.handler == h }) else { return [:] }
-            let lasting = t.samples.durations.flatMap { [Int](repeating: $0.value, count: $0.count) }
-            var out: [UInt64: Double] = [:]
-            var time = 0
-            t.samples.eachChunk { c, first, _ in
-                var at = c.offset
-                for k in first ..< first + c.count {
-                    out[at] = t.seconds(time - t.mediaTime) + Double(t.lead) / Double(m.timescale)
-                    at += UInt64(t.samples.sizes[k])
-                    time += lasting[k]
-                }
+    /// One picture, one piece of coded sound or one chunk of plain sound: where it is, and when it is shown.
+    private struct Shown { var from: UInt64; var to: UInt64; var time: Double; var perByte = 0.0 }
+    private static func shown(_ m: MovieIndex, _ h: BoxType) -> [Shown] {
+        guard let t = m.tracks.first(where: { $0.handler == h }) else { return [] }
+        let s = t.samples, lasting = s.sizes.isEmpty ? [] : s.durations.flatMap { [Int](repeating: $0.value, count: $0.count) }
+        var out: [Shown] = []
+        var time = 0
+        func now() -> Double { t.seconds(time - t.mediaTime) + Double(t.lead) / Double(m.timescale) }
+        s.eachChunk { c, first, n in
+            if s.sizes.isEmpty {
+                out.append(Shown(from: c.offset, to: c.offset + UInt64(n), time: now(), perByte: t.seconds(1) / Double(max(1, s.frameBytes))))
+                time += c.count
+                return
             }
-            return out
+            var at = c.offset
+            for k in first ..< first + c.count {
+                out.append(Shown(from: at, to: at + UInt64(s.sizes[k]), time: now()))
+                at += UInt64(s.sizes[k])
+                time += lasting[k]
+            }
         }
-        let v0 = moments(mine, "vide"), v1 = moments(new, "vide"), a0 = moments(mine, "soun"), a1 = moments(new, "soun")
-        // how much earlier than in the whole recording a picture and a piece of sound are shown behind the hole
-        let pictures = v1.keys.filter { v0[$0] != nil && $0 > hole }.sorted()
-        guard let one = pictures.first else { return nil }
-        let earlier = v0[one]! - v1[one]!
-        let off = a1.keys.filter { a0[$0] != nil && $0 > one }.map { abs(a0[$0]! - a1[$0]! - earlier) }.sorted()
-        guard !off.isEmpty else { return nil }
+        return out
+    }
+
+    /// For a copy in which something is missing: how many of this recording's pictures are in it, how many of its pictures and pieces
+    /// of sound are none, and how far picture and sound are apart, in seconds - both the usual piece and the worst one (nil: there is
+    /// no sound behind `hole`).
+    func steps(_ fixed: String, behind hole: Int) -> (pictures: Int, foreign: Int, usual: Double?, worst: Double?)? {
+        guard let f = try? MediaFile(path: fixed), let new = try? MovieIndex.of(f), let mine = MovieIndex.inside(bytes) else { return nil }
+        let v0 = Dictionary(uniqueKeysWithValues: Self.shown(mine, "vide").map { ($0.from, $0) })
+        let a0 = Self.shown(mine, "soun").sorted { $0.from < $1.from }
+        let v1 = Self.shown(new, "vide").sorted { $0.from < $1.from }, a1 = Self.shown(new, "soun")
+        /// when this recording has the sound that is at this place
+        func heard(_ at: UInt64) -> Double? {
+            var low = 0, high = a0.count
+            while low < high { let m = (low + high) / 2; if a0[m].from <= at { low = m + 1 } else { high = m } }
+            guard low > 0, case let s = a0[low - 1], at < s.to, s.perByte > 0 || at == s.from else { return nil }
+            return s.time + Double(at - s.from) * s.perByte
+        }
+        func isMine(_ s: Shown) -> Bool { v0[s.from].map { $0.to == s.to } ?? false }
+        guard let last = v1.last, let one = v1.first(where: { isMine($0) && $0.from >= hole }) else { return nil }
+        // how much earlier than in the whole recording each piece of sound is heard, and the picture that is shown then
+        let film = v1.filter(isMine).map { (time: $0.time, earlier: v0[$0.from]!.time - $0.time) }.sorted { $0.time < $1.time }
+        func earlier(_ t: Double) -> Double { (film.last { $0.time <= t } ?? film[0]).earlier }
+        var off = a1.compactMap { s in heard(s.from).map { h in min(abs(h - s.time - earlier(s.time - 0.022)), abs(h - s.time - earlier(s.time + 0.022))) } }.sorted()
+        if !a1.contains(where: { $0.from > one.from && heard($0.from) != nil }) { off = [] }
         // (silence that was put in lies behind everything else)
-        let end = v1.keys.max()!
-        return (v1.keys.filter { v0[$0] != nil }.count, v1.keys.filter { v0[$0] == nil }.count + a1.keys.filter { a0[$0] == nil && $0 < end }.count,
-                off[off.count / 2], off.last!)
+        return (v1.filter(isMine).count, v1.filter { !isMine($0) }.count + a1.filter { $0.from < last.from && heard($0.from) == nil }.count,
+                off.isEmpty ? nil : off[off.count / 2], off.last)
+    }
+
+    /// A copy that starts somewhere else, so that every place is another one: is each of its pictures one of this recording's, in their
+    /// order and without a gap, and each piece of coded sound, too?  The number of pictures; nil: no.
+    func pictures(in fixed: String) -> Int? {
+        guard let f = try? MediaFile(path: fixed), let new = try? MovieIndex.of(f), let mine = MovieIndex.inside(bytes) else { return nil }
+        for h in ["soun", "vide"] as [BoxType] {
+            var there: [ArraySlice<UInt8>: Int] = [:]
+            for (k, s) in Self.shown(mine, h).enumerated() { there[bytes[Int(s.from) ..< Int(s.to)]] = k }
+            let numbers = Self.shown(new, h).map { s in (try? f.read(s.from, Int(s.to - s.from))).flatMap { there[$0[...]] } }
+            guard !numbers.contains(nil), zip(numbers, numbers.dropFirst()).allSatisfy({ $0! + 1 == $1! }) else { return nil }
+            if h == "vide" { return numbers.count }
+        }
+        return nil
     }
 }
 
