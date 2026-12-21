@@ -3,4 +3,4 @@
 不开窗口，直接拿 `Steps.swift` 的规则和页面的状态机跑：260 多个场景、随机走动、一块假盘（`vdisk.py`、`vm.c`）。
 改 `Steps.swift` 或“什么时候说可以换格式”之后要跑。
 
-**原样搬来，没有整理。** 路径写死在原作者的工作盘上（`$EXFAT_PAGES_HOME`）。`scripts/build.sh` 编译，`scripts/all.sh` 跑场景，`scripts/walks.sh` 跑随机走动。`vm.dylib` 没放，由 `vm.c` 编出来。
+路径已经换成环境变量，见 [`../README.md`](../README.md)。用法：`scripts/all.sh /Volumes/某块盘/输出文件夹 [场景…]`；`scripts/walks.sh` 跑随机走动。`vm.dylib` 由 `build.sh` 从 `vm.c` 编出来。
