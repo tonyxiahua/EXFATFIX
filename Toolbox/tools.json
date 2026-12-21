@@ -1,0 +1,1512 @@
+{
+ "version": 1,
+ "safety": {
+  "read": "只读",
+  "new": "写新文件",
+  "moves": "会挪动或替换文件",
+  "report": "只写报告",
+  "test": "只在测试文件夹里写",
+  "lib": "公用部件"
+ },
+ "needs": {
+  "raw": "读原始设备（要管理员密码）",
+  "ffmpeg": "要 ffmpeg",
+  "exiftool": "要 exiftool",
+  "untrunc": "要 untrunc",
+  "cc": "要先编译"
+ },
+ "groups": [
+  {
+   "id": "survey",
+   "short": "看盘",
+   "title": "看盘：先弄清楚坏在哪",
+   "icon": "magnifyingglass",
+   "note": "只读。读原始设备的要管理员密码。"
+  },
+  {
+   "id": "copy",
+   "short": "拷出来",
+   "title": "拷出来：先把能拷的安全拷走",
+   "icon": "doc.on.doc",
+   "note": "源盘只读，拷到另一块好盘。"
+  },
+  {
+   "id": "carve",
+   "short": "空闲区找回",
+   "title": "空闲区找回：被当成空闲的地方还留着数据",
+   "icon": "square.stack.3d.down.right",
+   "note": "先预演；会挪动文件的要加 --apply 才真的动。"
+  },
+  {
+   "id": "cut",
+   "short": "补全截断",
+   "title": "补全被截断的文件",
+   "icon": "scissors",
+   "note": "只读源盘，补好的写成新文件。"
+  },
+  {
+   "id": "video",
+   "short": "修视频",
+   "title": "修视频：RED、Atomos、DJI、iPhone…",
+   "icon": "film",
+   "note": "修好的写成新文件，原文件不动。"
+  },
+  {
+   "id": "check",
+   "short": "验收",
+   "title": "验收：查文件好不好",
+   "icon": "checklist",
+   "note": "只读。"
+  },
+  {
+   "id": "report",
+   "short": "整理报告",
+   "title": "整理和报告（当时这次救援用的，改了再用）",
+   "icon": "doc.text",
+   "note": "报告只写新文件；会挪动文件的先预演。"
+  },
+  {
+   "id": "test",
+   "short": "测试",
+   "title": "测试：工具自己考自己",
+   "icon": "checkmark.shield",
+   "note": "只在测试文件夹里写。"
+  }
+ ],
+ "tools": [
+  {
+   "file": "rescue_paths.py",
+   "group": "survey",
+   "title": "设置：哪块是坏盘、拷到哪块盘",
+   "what": "所有工具都从这里知道要用哪块盘；直接运行它会显示现在的设置",
+   "safety": "lib",
+   "needs": [],
+   "usage": [
+    "rescue_paths.py            （显示现在的设置）"
+   ],
+   "doc": "rescue_paths.py - which disks the toolbox works on.  No tool has a disk name written into it: they all ask this file,\nand this file asks the environment.  Before running a tool, type in Terminal:\n\n  export EXFAT_SOURCE=/Volumes/坏盘名        the damaged exFAT disk as mounted - only ever read\n  export EXFAT_DEVICE=/dev/rdisk9s2          its raw device (\"diskutil list\" shows it); reading it needs sudo\n  export RESCUE_DEST=/Volumes/好盘名         the healthy disk the rescue copy goes to (the \"mirror\")\n\nand only if you want them somewhere else than the defaults:\n\n  export RESCUE_WORK=/Volumes/好盘名/_rescue_work                     logs, lists, reports\n  export RESCUE_RECOVERED=/Volumes/好盘名/_Recovered_from_FreeSpace    what the free-space recovery finds\n  export RESCUE_EXTRA=/Volumes/第三块盘/某个文件夹                     where results went when the healthy disk was full\n\nA tool that needs one of these and finds it unset stops and says which one; nothing guesses a disk.\nsudo drops exported variables, so a tool that reads the raw device gets them handed over by env:\n\n  cd / && sudo /usr/bin/env EXFAT_SOURCE=\"$EXFAT_SOURCE\" EXFAT_DEVICE=\"$EXFAT_DEVICE\" RESCUE_DEST=\"$RESCUE_DEST\"       /usr/bin/python3 -I -B /full/path/scripts/TOOL.py ARGS...\n\n(the app's \"拷贝运行命令\" button copies the command in that form, with all six settings).\n    python3 rescue_paths.py        shows the current settings\n\nWriting is refused (on_source) on the damaged disk and on every mounted exFAT volume larger than 16 TiB: that is\nwhere macOS puts folder data in the wrong place, so nothing new may be written there.\n\nHelper programs: tool(\"ffmpeg\") is $FFMPEG if that is set, else the copy inside the app (untrunc, framecheck), else\nthe one in PATH, else Homebrew's (/opt/homebrew/bin, /usr/local/bin)."
+  },
+  {
+   "file": "exfat_raw.py",
+   "group": "survey",
+   "title": "exFAT 原始数据解析",
+   "what": "绕过系统，直接读 exFAT 的引导区、分配表和目录；别的工具都用它",
+   "safety": "lib",
+   "needs": [],
+   "usage": [],
+   "doc": "exfat_raw.py - READ-ONLY exFAT parser that talks to the raw device / image directly\n(64-bit offsets everywhere), bypassing the OS file-system driver.\n\nThe device is only ever opened with O_RDONLY. Nothing in here can write to it.\n\n  info                       boot sector, FAT, bitmap, root directory summary\n  ls <cluster|/path>         list one directory (raw view)\n  hexdump <cluster> [n]      hex dump the first n bytes of a cluster\n  probe <cluster> ...        classify cluster contents (zero / directory / data)\n  walk <out.tsv>             walk the whole tree, write a manifest\n  extract </path|cluster> <dest>   copy a file or directory tree out via raw reads"
+  },
+  {
+   "file": "dualwalk.py",
+   "group": "survey",
+   "title": "两种读法各走一遍",
+   "what": "把整块盘的目录树按“Mac 的读法”和“正确的读法”各走一遍，存成表格，看出哪里读错了",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "dualwalk.py DEVICE OUT_DIR"
+   ],
+   "doc": "dualwalk.py - READ-ONLY raw walk of the whole exFAT tree in two views at once.\n\n  T = TRUE view  : every directory cluster is read at its real on-disk location.\n  M = macOS view : emulates the macOS exFAT driver bug seen on this volume - directory\n                   (metadata) I/O at byte offsets >= 2^44 (16 TiB) is done at offset - 2^44.\n                   File *data* is always at its true location.\n\nFor every directory the two views are parsed and merged; children that exist in only one\nview are tagged. The device is opened O_RDONLY only.\n\nOutputs (in OUTDIR):\n  fat.bin, bitmap.bin, boot.bin, rootdir.bin   metadata backups\n  dualwalk.tsv      one row per file / directory entry\n  highdirs.tsv      every directory that owns a cluster beyond the 16 TiB line\n  dualwalk.summary.json"
+  },
+  {
+   "file": "analyze_dualwalk.py",
+   "group": "survey",
+   "title": "分析两种读法的差别",
+   "what": "哪些文件夹被读错、错到了哪里、影响多少文件（不碰盘）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "analyze_dualwalk.py <dualwalk_dir> <inventory.tsv> <out_dir>"
+   ],
+   "doc": "analyze_dualwalk.py - offline analysis of dualwalk.py output (touches no device).\n\n  analyze_dualwalk.py <dualwalk_dir> <inventory.tsv> <out_dir>\n\nProduces:\n  need_raw.tsv        files that exist on disk (true and/or macOS view) but were NOT listed through the mounted file system\n  only_in_mount.tsv   files the mounted file system listed that neither raw view contains\n  crosslinks.tsv      pairs of entries that claim the same cluster\n  clobbered.tsv       files that own a cluster which the macOS driver used as a (wrapped) directory cluster\n  orphan_runs.tsv     runs of clusters marked allocated in the bitmap but owned by no file/dir in either view\n  unalloc_refs.tsv    entries whose clusters are (partly) NOT marked allocated in the bitmap\n  analysis.json       totals"
+  },
+  {
+   "file": "analyze_dualwalk2.py",
+   "group": "survey",
+   "title": "分析两种读法的差别（第二版）",
+   "what": "加上系统区和根目录，结果更准（不碰盘）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "analyze_dualwalk2.py DUALWALK_DIR INVENTORY.tsv OUT_DIR"
+   ],
+   "doc": "analyze_dualwalk2.py - offline analysis (v2: system areas + root read from boot.bin/rootdir.bin, wide run packing) of dualwalk.py output (touches no device).\n\n  analyze_dualwalk.py <dualwalk_dir> <inventory.tsv> <out_dir>\n\nProduces:\n  need_raw.tsv        files that exist on disk (true and/or macOS view) but were NOT listed through the mounted file system\n  only_in_mount.tsv   files the mounted file system listed that neither raw view contains\n  crosslinks.tsv      pairs of entries that claim the same cluster\n  clobbered.tsv       files that own a cluster which the macOS driver used as a (wrapped) directory cluster\n  orphan_runs.tsv     runs of clusters marked allocated in the bitmap but owned by no file/dir in either view\n  unalloc_refs.tsv    entries whose clusters are (partly) NOT marked allocated in the bitmap\n  analysis.json       totals"
+  },
+  {
+   "file": "vol_summary.py",
+   "group": "survey",
+   "title": "一块盘的总结",
+   "what": "坏了多少文件夹、多少文件受影响，一页说清（不碰盘）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "vol_summary.py DUALWALK_DIR ANALYSIS_DIR WRAPCHECK_TSV OUT.txt"
+   ],
+   "doc": "Offline summary of one exFAT volume's dualwalk + analyze_dualwalk2 + wrap_check outputs.\n\nusage: vol_summary.py DUALWALK_DIR ANALYSIS_DIR WRAPCHECK_TSV OUT.txt\n\nReads result files only; never opens a device."
+  },
+  {
+   "file": "wrap_check.py",
+   "group": "survey",
+   "title": "16 TiB 以外的文件夹",
+   "what": "每个位于 16 TiB 以外的文件夹，Mac 实际读写到了哪里（绕回去的位置）",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "wrap_check.py DEVICE DUALWALK_DIR ANALYSIS_DIR OUT.tsv"
+   ],
+   "doc": "wrap_check.py - READ-ONLY: for every directory cluster beyond the 16 TiB line, look at the place the\nmacOS exFAT driver actually reads/writes it (byte offset - 2^44 = cluster - 2^44/CS) and say what is there.\n\n  wrap_check.py DEVICE DUALWALK_DIR ANALYSIS_DIR OUT.tsv\n\nInputs: analyze_dualwalk2.py's clobbered.tsv (+ dualwalk fat.bin for file offsets). Opens DEVICE O_RDONLY.\nVerdicts per (directory cluster, owner of the wrapped cluster):\n  FILE_OVERWRITTEN  a file owns the wrapped cluster and it now holds checksum-valid directory entries\n                    -> 256 KiB of that file were overwritten by folder data written by macOS\n  FILE_OK_HERE      a file owns the wrapped cluster and no directory entries are there\n  ALIAS_DIR         another (low) directory owns the wrapped cluster: on the Mac the high folder shows\n                    (and writes into) that folder's entries\n  FREE_WITH_DIR     the wrapped cluster is not owned by anything, but holds directory entries\n                    (folder content macOS wrote there; can be overwritten by any new file)\n  FREE_EMPTY        not owned, no directory entries\n  SYSTEM_AREA       wraps below the cluster heap (FAT / boot area)"
+  },
+  {
+   "file": "neighbors.py",
+   "group": "survey",
+   "title": "高位文件夹旁边是什么",
+   "what": "每个 16 TiB 以外的文件夹簇后面紧挨着放了什么（不碰盘）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "neighbors.py DUALWALK_DIR SURVEY.tsv [N_SEGMENTS] [--only SUBSTR]..."
+   ],
+   "doc": "neighbors.py - offline: what lies right after each high (>= 16 TiB) directory cluster?\n\n  neighbors.py DUALWALK_DIR SURVEY.tsv [N_SEGMENTS] [--only SUBSTR]...\n\nFor each directory whose first cluster is beyond the wrap line, print the following segments on disk:\nallocated (owner path + creation time of the owner) or free (survey classification of the hole)."
+  },
+  {
+   "file": "clustermap.py",
+   "group": "survey",
+   "title": "一段位置谁占着",
+   "what": "一段簇范围里：现存文件、已删除的记录、空闲各占哪里（不碰盘）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "clustermap.py DUALWALK_DIR DELETED.tsv SURVEY.tsv START END [--min N]"
+   ],
+   "doc": "clustermap.py - OFFLINE map of a cluster range: who owns what (live files, deleted entries, free runs).\n\n  clustermap.py DUALWALK_DIR DELETED.tsv SURVEY.tsv START END [--min N]\n\nSources: dualwalk.tsv (live entries), deleted.tsv (deleted entries with their old extents),\nfree_survey.tsv (free runs with the classification of their first cluster). No device access."
+  },
+  {
+   "file": "headscan.py",
+   "group": "survey",
+   "title": "认文件开头",
+   "what": "看一段簇的开头字节，认出哪些是照片、视频等文件的开头",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "headscan.py DEVICE START COUNT [--dump CLUSTER]... [--quiet]"
+   ],
+   "doc": "headscan.py - READ-ONLY: look at the first bytes of each cluster in a range and list the clusters that\nstart with a known file signature (a file always starts on a cluster boundary).\n\n  headscan.py DEVICE START COUNT [--dump CLUSTER]... [--quiet]\n\nPrints one line per recognised file start (cluster, distance from the previous start, type, details),\nand a summary. --dump prints a hex dump + printable strings of the first 1024 bytes of a cluster."
+  },
+  {
+   "file": "probe_bad.py",
+   "group": "survey",
+   "title": "打不开的文件夹",
+   "what": "Mac 打不开的文件夹，看看盘上实际放的是什么",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "probe_bad.py DEVICE SUMMARY.json"
+   ],
+   "doc": "Read-only: for every directory the macOS driver rejects, look at what is really on disk."
+  },
+  {
+   "file": "inventory.py",
+   "group": "survey",
+   "title": "列目录",
+   "what": "通过系统挂载列出所有文件夹和文件大小，不读文件内容",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "inventory.py MOUNT_POINT OUT.tsv [SKIP|SKIP...]"
+   ],
+   "doc": "Read-only inventory walk of the damaged exFAT volume (readdir + lstat only, no file reads, no writes to source)."
+  },
+  {
+   "file": "deleted_scan.py",
+   "group": "survey",
+   "title": "已删除的记录",
+   "what": "列出已删除的目录记录（exFAT 会留下名字、大小和起始位置）",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "deleted_scan.py DEVICE DUALWALK_DIR OUT_DIR"
+   ],
+   "doc": "deleted_scan.py - READ-ONLY inventory of *deleted* directory entries (exFAT keeps name, size, first\ncluster and dates of a deleted file until the slot is reused) and of entries that sit in deleted or\ndetached directory clusters.\n\n  deleted_scan.py DEVICE DUALWALK_DIR OUT_DIR\n\nUses the FAT / bitmap snapshot and the live file list from dualwalk.py. Writes OUT_DIR/deleted.tsv:\n  status   deleted           entry marked deleted inside a live directory\n           in_deleted_dir    entry (deleted or still marked in-use) found inside a deleted directory\n  free/total clusters of the extent according to the bitmap, and how many of them a live file now owns."
+  },
+  {
+   "file": "free_survey.py",
+   "group": "survey",
+   "title": "空闲区里有什么",
+   "what": "看分配表标成“空闲”的地方实际放着什么",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "free_survey.py DEVICE DUALWALK_DIR ANALYSIS_DIR OUT.tsv [--inner N] [--min-inner CLUSTERS]"
+   ],
+   "doc": "free_survey.py - READ-ONLY look at what sits in the space the allocation bitmap calls free.\n\n  free_survey.py DEVICE DUALWALK_DIR ANALYSIS_DIR OUT.tsv [--inner N] [--min-inner CLUSTERS]\n\nFor every free run (minus clusters that some directory entry still references) it reads the\nfirst 16 KiB of the run's first cluster and classifies it by file signature; for runs of at\nleast --min-inner clusters it also samples N evenly spaced clusters inside the run."
+  },
+  {
+   "file": "zero_groups.py",
+   "group": "survey",
+   "title": "0 字节文件的数据该在哪",
+   "what": "按目录记录推算每个 0 字节文件原来的数据位置（不碰盘）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "zero_groups.py DUALWALK_DIR SURVEY.tsv OUT_DIR"
+   ],
+   "doc": "zero_groups.py - OFFLINE (no device access). Where should the data of zero-length files be?\n\n  zero_groups.py DUALWALK_DIR SURVEY.tsv OUT_DIR\n\nA volume that is filled front to back stores files in the order they are written, and directory entries\nare appended in the same order. So the data of a zero-length entry is expected right after the data of\nthe entry written before it in the same directory (or right after the directory's own cluster when it\nis the first entry). For each run of consecutive zero-length file entries this writes one line with that\n\"cursor\" position, what the bitmap / the live file list / the free-space survey say about it, and the\nposition of the next non-empty entry."
+  },
+  {
+   "file": "ghost_neighbors.py",
+   "group": "survey",
+   "title": "幽灵文件夹建好后写了什么",
+   "what": "目录记录没了的文件夹，建好后几小时内盘上写进了哪些文件",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "ghost_neighbors.py COPY_MANIFEST.tsv DELETED.tsv DUALWALK.tsv OUT.tsv GHOSTS.txt"
+   ],
+   "doc": "ghost_neighbors.py - for each folder whose file records are gone (\"ghost\" folder), list where files were written on\nthe disk in the hours right after the folder was created (by the files' creation time on Expansion), from the main\ncopy manifest and the deleted-entry scan.  Read-only.\n\n  ghost_neighbors.py COPY_MANIFEST.tsv DELETED.tsv DUALWALK.tsv OUT.tsv GHOSTS.txt\n\nGHOSTS.txt: the ghost folders, one per line, as paths relative to the volume root (# starts a comment line);\nsee examples/ghosts.example.txt."
+  },
+  {
+   "file": "spotcheck.py",
+   "group": "survey",
+   "title": "按原始位置抽查",
+   "what": "按文件在盘上的真实位置算校验，和挂载读出的对比",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "spotcheck.py DEVICE LIST.json [MOUNT_ROOT]"
+   ],
+   "doc": "spotcheck.py DEVICE LIST.json [MOUNT_ROOT] - hash files from their true raw locations and compare with\nthe SHA-256 recorded by the copier (which read through the mounted file system). With MOUNT_ROOT, entries that\nhave no recorded hash are also read through the mount for a direct comparison. Read-only."
+  },
+  {
+   "file": "rescue_copy.py",
+   "group": "copy",
+   "title": "安全拷贝",
+   "what": "边读边算 SHA-256，整块盘走两遍；盘断开会等，停了能接着拷。应用里的“拷出来”更全，一般用它",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "rescue_copy.py SOURCE DESTINATION LOGDIR [--tag T] [--xattrs] [--verified FILE] [--skip-root NAME]... [--skip-path REL]..."
+   ],
+   "doc": "rescue_copy.py - copy a (possibly damaged) disk or folder to another disk, with a checksum of everything that was read.\n\n  rescue_copy.py SOURCE DESTINATION LOGDIR [--tag T] [--xattrs] [--verified FILE] [--skip-root NAME]... [--skip-path REL]...\n\n  * Never writes to the source (opened for reading only).\n  * Every file is hashed (SHA-256) from the bytes that were read off the source, so the copy can be checked later without\n    the source (verify_copy.py).\n  * If the source disk disappears the copier waits until that same disk is back (its volume UUID is compared).  While it\n    is away nothing is zero-filled, skipped or written down as failed; then it goes on with the piece it was reading.\n  * What cannot be read is tried again in smaller pieces; spots that stay unreadable become zeros in the copy, and the\n    file is listed as DAMAGED.  Folders and files that cannot be read at all are listed, too; nothing stops the copy.\n  * It can be stopped (SIGTERM / SIGINT) and started again: finished files are not read again, a half-copied large file is\n    continued.  Every 8 MiB piece of it is compared with the SHA-256 taken when it was read off the source\n    (LOGDIR/TAG.partial/); pieces that were unreadable, are missing or do not match are read again.\n  * Having gone through the source once, it goes through it a second time: what failed is tried again, and a file that\n    was missed or has changed in the meantime is copied.\n  * A file in the destination counts as copied only if the list says that this copier finished it, and no check has found\n    it wrong (--verified).  The source file must still be that one: its size, its dates and the number by which the disk\n    knows it.  What was in the destination before, and a copy from before that is better, longer, newer, or of another file\n    (pictures that were numbered anew), gets another name; it is never overwritten.  The same content stays where it is, with\n    the tags and the lock that the person has given it.  An empty file never replaces one with content.\n  * What the person has put in the place of an incomplete copy, or made of a link or a file that was copied and checked, is\n    left alone and mentioned (\"changed_in_copy\") until the source changes.  (.DS_Store files, which the Finder rewrites\n    whenever somebody looks at a folder, are copied once.)\n  * Symbolic links, dates, locks, hidden marks and run permission are copied, with --xattrs also extended attributes\n    (Finder tags, colour labels, resource forks).\n\nLOGDIR/TAG.manifest.tsv   one row per copied file / failed item; the last row of a path counts.  Last column: what the copy\n                          still lacks of its attributes and dates (ATTRIBUTES, dates, flags: the next run tries again;\n                          xattr, date_limit: the destination does not take it), or SHRUNK\nLOGDIR/TAG.problems.tsv   what is wrong at the end of the run (kinds in capitals), and things to know (small letters).\n                          DAMAGED, SHORT: incomplete.  FAILED_..., DIR_...: not copied.  ATTRIBUTES: tags or resource fork not\n                          copied.  HALF_COPIED: begun, and gone from the source.  MISSING: gone from the source and from the copy.\n                          SHRUNK: was not copied completely before, and is empty now, or shorter with the same date\n                          Damaged folders: DIR_UNREADABLE: cannot be listed, or shows nothing after that.  DIR_PARTLY: the list\n                          of what is in it broke off.  DIR_LOOP: it shows what is in a folder above it.  NOT_SHOWN: one name is\n                          there twice, and macOS gives only one of the two files\nLOGDIR/TAG.errors.tsv     everything that went wrong, also what went well later\nLOGDIR/TAG.source.json    which disk this copy is of; a copy of another disk needs another LOGDIR or --tag\nLOGDIR/TAG.result.json    how it ended: {\"finished\": false, ...} from before the first file until everything is done; the number\n                          of rows in the manifest; and which folder the copy is in (if the next copy goes to another one, a\n                          row counts there only for a file with the content that it names)\n\nExit code: 0 everything is copied; 1 finished, but some items could not be copied, or only in part;\n           2 stopped by an error (destination full or gone, ...); 3 stopped by the person.\n\nMore options:\n  --skip-path REL   leave out this file or folder (path relative to the source, at any depth); --skip-root NAME only at the top.\n                    Also takes something off the list of problems that could not be copied and is not on the source any more\n  --verified FILE   result of verify_copy.py (TAG.verified.tsv): what it found wrong is copied again\n  --xattrs          on exFAT/FAT only tried where the source folder holds a \"._NAME\" file, which is where these formats keep\n                    the attributes; the \"._NAME\" file itself is still copied as it is\n  --duty ON:OFF     pace the source: after ON seconds of reading, pause OFF seconds (macOS' user-space exFAT driver\n                    otherwise starves Finder).  --idle-full S drops the pauses while nobody has touched keyboard or\n                    mouse for S seconds.  --speed-file F: its first word, re-read every 15 s, sets the mode:\n                    auto (default) | duty | full | pause.\n  Files of 32 MiB and more are read and written with F_NOCACHE, so a copy of many TB does not push other programs'\n  data out of memory.\n\nWhat it does not do:\n  * Tags, comments, locks and permissions that a source file gets after it was copied do not come along, unless the file\n    itself changes.  A tag that the person has taken off the copy comes back with a newer version of the file.\n  * Half of a file that is gone from the source stays HALF_COPIED, and a folder that could not be read and shows nothing\n    now stays DIR_UNREADABLE, until --skip-path says that this is all right.\n  * A copy to which somebody has given another date counts as changed by the person; a wrong byte in it is not noticed then.\n  * On exFAT and FAT a source file that is replaced by one of the same size, with the same dates, is not noticed.\nThe app's own copier (exfat-doctor copy) does not have the first two limits, and more tests have been made with it.\n\nRewritten 2026-12-11.  In the version before, a disk that vanished in the middle of a file of 32 MiB or more could leave up\nto 64 MB of zeros in the copy, which then counted as OK, and an unreadable spot was forgotten when the copy was stopped\nbefore the end of that file.  If this version finds the log of such a copy, it copies the files in question again."
+  },
+  {
+   "file": "verify_copy.py",
+   "group": "copy",
+   "title": "核对拷贝",
+   "what": "从好盘上重新读一遍拷好的文件，和拷贝时算的 SHA-256 对比",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "verify_copy.py MANIFEST.tsv DST_ROOT OUT_DIR [--tag verify] [--limit-gb G] [--replaced merge_log.tsv]"
+   ],
+   "doc": "verify_copy.py - re-read the copies on the destination and compare them with the SHA-256 the copier computed while it\nread the source.  Reads the destination only; never touches the source.\n\n  verify_copy.py MANIFEST.tsv DST_ROOT OUT_DIR [--tag verify] [--limit-gb G] [--replaced merge_log.tsv]\n\n--replaced: files that merge_restored.py has put a restored file in place of are no longer the copier's bytes; they are\n            listed as REPLACED instead of being compared.\n\nOUT_DIR/TAG.verified.tsv    one row per checked file:  status  size  sha256_found  dst_relpath  manifest_line\n                            The last row of a path counts.  A check that was stopped goes on when it is started again: what\n                            was found right is not read again, unless it was copied again since or its size or date is not\n                            what the manifest says; what was found wrong is.  After a check that came to its end a new one\n                            begins (a line NEW_CHECK): it reads everything.\nOUT_DIR/TAG.place.json      which folder on which disk these results are about; a copy in another place is checked anew\nOUT_DIR/TAG.progress.json   live counters\nstatus: OK | MISMATCH | SIZE_DIFF | MISSING | READ_ERROR\n        DAMAGED = the copy is what could be read, but parts of the original were unreadable (zeros in the copy)\n        REPLACED = something else is there on purpose (the person's file, or a restored one): only looked whether it is there;\n        or a .DS_Store that the Finder has rewritten, as it does whenever somebody looks at the folder\nItems that the manifest says could not be copied are counted as not_copied.\n\nWhat macOS still has in memory of a file is thrown out first, so that the check reads the disk and not the memory.\n\nExit code: 0 everything in the manifest is there and right; 2 not so (see the counters), or the copy itself is not complete\n(it is still running, was stopped, or ended with problems: TAG.result.json beside the manifest), or the manifest has lost rows\nsince, or the destination disk went away; 3 stopped before the end."
+  },
+  {
+   "file": "backup_volume.sh",
+   "group": "copy",
+   "title": "整盘备份再核对",
+   "what": "整块盘拷到另一块盘的文件夹里，再从头核对一遍（安全拷贝和核对接力）",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "backup_volume.sh SOURCE_VOLUME DEST_FOLDER [--skip-path FOLDER]..."
+   ],
+   "doc": "backup_volume.sh - copy everything on one disk into a folder on another disk, then re-read the whole copy from that\ndisk and compare it with the checksums taken while reading the source.\n  1. rescue_copy.py  SHA-256 of every file from the bytes read off the source; Finder tags/labels kept (--xattrs);\n                     the source is paced 5 s on / 2 s off while someone uses the Mac, full speed after 5 min idle\n  2. verify_copy.py  reads the destination only\nThe source is only read.  After any interruption, or when something was found wrong, just run it again: both steps go\non where they stopped, and what failed or was found wrong is copied again.\n\n  backup_volume.sh SOURCE_VOLUME DEST_FOLDER [--skip-path FOLDER]...\n\nDEST_FOLDER must be new or empty, or be the one that this backup was writing to before.  It should lie on another\nphysical disk than SOURCE_VOLUME; the copier warns if it does not.\nAlways left out: the system folders .Spotlight-V100 .fseventsd .Trashes .TemporaryItems \"System Volume Information\".\n(.Trashes holds what was put into the Trash on that disk: take out of the Trash first what you want to keep.)\n--skip-path FOLDER (relative to the source): leave a folder out, e.g. one that exists only where the Mac misreads\nthe disk (what it seems to hold is other data; the disk check report lists such folders).\nLogs: $RESCUE_WORK/logs/backup_<source name>_<id of the disk>/ (RESCUE_WORK defaults to $RESCUE_DEST/_rescue_work).\nSpeed: the first word of speed.txt in that folder (auto | duty | full | pause), re-read every 15 s.\n\nEnds with 0 only if everything on the source is in the copy and was found right when it was read back.\n1 = finished, but something could not be copied (completely); 2 = an error, or the check found something wrong;\n3 = stopped before the end; 4 = nothing started; 9 = already running."
+  },
+  {
+   "file": "after_copy.sh",
+   "group": "copy",
+   "title": "拷完接着做",
+   "what": "主拷贝完成后，自动接着做空闲区找回和核对",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "after_copy.sh COPIER_PID"
+   ],
+   "doc": "after_copy.sh - relay: when the main copy (rescue_copy.py, PID given) has finished normally,\n  1. recover what lies in the free space of the source   (carve_free.py, reads the source raw, writes to the healthy disk)\n  2. re-read the main copy on the healthy disk and compare it with the checksums taken from the source   (verify_copy.py)\nNothing here writes to the source.  Everything is resumable: starting this script again goes on where it stopped.\n\n  after_copy.sh COPIER_PID\n\nNeeds RESCUE_DEST and EXFAT_DEVICE set (see rescue_paths.py)."
+  },
+  {
+   "file": "raw_extract.py",
+   "group": "copy",
+   "title": "按原始位置读出",
+   "what": "绕过系统，按文件在盘上的真实位置读出来。应用里的“读出”更全，一般用它",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "raw_extract.py DEVICE LIST.tsv DEST_ROOT LOGDIR --tag TAG"
+   ],
+   "doc": "raw_extract.py - copy files out of an exFAT volume by reading the raw device (O_RDONLY),\ndriven by a list produced by analyze_dualwalk.py (need_raw.tsv format).\n\n  raw_extract.py DEVICE LIST.tsv DEST_ROOT LOGDIR --tag TAG\n                 [--prefix P]...      only paths starting with P (repeatable)\n                 [--exclude-prefix P]...\n                 [--view T|M|B]...    only these views\n                 [--strip-prefix P]   remove P from the start of each path before joining with DEST_ROOT\n                 [--dry-run]\n\nFile data is always read from its TRUE on-disk location (cluster heap + (cluster-2)*cluster_size).\nNothing is ever written to DEVICE. Resumable: a destination that already has the right size and an\nOK line in the manifest is skipped; files with unreadable spots, and files that failed, are read again (the copy that\nhas more of the file stays) - unless another file was put in the place of one with unreadable spots: that one stays\n(REPLACED in the manifest).  A file that this tool did not write, or wrote from another version of the file, is never\noverwritten: the new one is called NAME.RAWVIEW.EXT.\n\nIf the device stops answering (pulled out, switched off), it stops at once: what cannot be read for that reason is\nnever replaced by zeros.  Run it again when the disk is back.\n\nExit code: 0 everything was read; 1 some files could not be read completely (see the log); 2 the device or the\ndestination disk is gone, the destination is full, or nothing may be written there (it is on DEVICE itself, or on an\nexFAT disk of more than 16 TiB)."
+  },
+  {
+   "file": "mirror_index.py",
+   "group": "copy",
+   "title": "好盘文件清单",
+   "what": "列出好盘上每个文件的大小和时间，给查重和对账用",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "mirror_index.py OUT.tsv"
+   ],
+   "doc": "mirror_index.py - list every file on the Rescue disk (except the work folder and macOS system folders) with\nsize, modification time, birth time, inode and link count.  Reads directory entries only (no file contents).\n\n  mirror_index.py OUT.tsv"
+  },
+  {
+   "file": "merge_snapshot.py",
+   "group": "copy",
+   "title": "找回文件夹的清单",
+   "what": "给 restored 文件夹拍个清单，放回原处时用",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "merge_snapshot.py RESTORED_ROOT OUT"
+   ],
+   "doc": "merge_snapshot.py - snapshot of RESTORED_ROOT for merge_restored.py --allow-list: one RELATIVE/PATH<TAB>SIZE line per\nregular file (not .partial files, not .DS_Store, not links).  Read-only; writes only OUT.\n\n  merge_snapshot.py RESTORED_ROOT OUT\n\nTake the snapshot BEFORE making the skip list (merge_skiplist.py): then every file in the snapshot was judged by the\nskip list, and a file that a running tool finishes later is in neither, so merge_restored.py leaves it where it is."
+  },
+  {
+   "file": "carvelib.py",
+   "group": "carve",
+   "title": "认文件的部件",
+   "what": "从未分配的空间认出照片、RAW、视频、录音的开头和结尾",
+   "safety": "lib",
+   "needs": [],
+   "usage": [],
+   "doc": "carvelib.py - building blocks for recovering files from unallocated exFAT space.\n\n  signature(d)     what kind of file starts with these bytes (a file always starts on a cluster boundary)\n  walkers          follow a file's own structure to find where it really ends\n                   (ISO-BMFF boxes, RED R3D chunks, RIFF, JPEG, PNG, AppleDouble, RAF, TIFF, text)\n  Carver.span()    walk a range of clusters, cut it into files and hand them to sinks\n\nNothing in here touches the source except through  source.read(cluster, count) -> bytes."
+  },
+  {
+   "file": "carve_free.py",
+   "group": "carve",
+   "title": "扫空闲区",
+   "what": "扫整块盘的空闲区，把还认得出的文件切出来，放到好盘",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "carve_free.py DEVICE DUALWALK_DIR SURVEY.tsv DELETED.tsv DEST_ROOT LOGDIR --tag TAG"
+   ],
+   "doc": "carve_free.py - recover what still lies in the FREE space of an exFAT volume. The source is opened O_RDONLY.\n\n  carve_free.py DEVICE DUALWALK_DIR SURVEY.tsv DELETED.tsv DEST_ROOT LOGDIR --tag TAG\n        [--cutpoints zero_groups.tsv]   where a live file was cut off: the data that follows is kept as its tail\n        [--cut-candidates FILE.tsv]     more such places (cut_candidates.py: column cut_point)\n        [--from C] [--to C]             only work that starts in clusters [C, C')\n        [--limit-gb G]                  stop after reading about G GB (test runs)\n        [--dry-run]                     read and analyse only; nothing is written except the catalogue\n        [--no-named] [--no-chains] [--no-carve]\n        [--max-unknown-clusters N]      unidentified pieces longer than this are listed, not saved (0 = save all)\n        [--min-free-gb N]               stop when the destination has less free space than this (default 300)\n        [--chunk-clusters K]            clusters per read (default 32 = 8 MiB with 256 KiB clusters)\n\nThree passes, each in ascending cluster order:\n  N  files that DELETED directory entries still describe (name, size, first cluster or FAT chain)\n                                                                        -> DEST_ROOT/named/<original path>\n  C  \"chain files\": the old FAT still links their clusters although no directory entry points to them.\n     The chain says which clusters belong together and in which order (also when other files were squeezed\n     in between); the file's own structure has to confirm it.          -> DEST_ROOT/carved/<run>/<cluster>...\n  S  sweep through what is left: cut into files by signature + structure, assuming a file lies in one piece;\n     clusters used by N and C are stepped over.                        -> DEST_ROOT/carved/<run>/<cluster>...\n     Directory clusters met on the way                                 -> DEST_ROOT/dirs/<cluster>.bin\n\nResumable: finished work is recorded in LOGDIR/TAG.manifest.tsv and LOGDIR/TAG.chains.tsv."
+  },
+  {
+   "file": "restore_names.py",
+   "group": "carve",
+   "title": "给找回的文件找原名",
+   "what": "对照删除记录、时间和相机编号，给切出来的文件找回名字",
+   "safety": "moves",
+   "needs": [
+    "exiftool"
+   ],
+   "usage": [
+    "restore_names.py MANIFEST.tsv ZERO_GROUPS.tsv ZERO_FILES.tsv RECOVERED_ROOT OUT_DIR"
+   ],
+   "doc": "restore_names.py - phase 2 of the free-space recovery: give the files that carve_free.py cut out of the free\nspace their ORIGINAL NAMES back, and complete files whose end had been cut off.\n\n  restore_names.py MANIFEST.tsv ZERO_GROUPS.tsv ZERO_FILES.tsv RECOVERED_ROOT OUT_DIR\n        [--mirror DIR]     where the normal copy of the volume lives (source of the \"live\" part of cut files)\n        [--source DIR]     the mounted source volume (fallback for the live part; opened read-only)\n        [--run N]          only groups whose data lies in the free run that starts at cluster N (repeatable)\n        [--apply]          move matched files to RECOVERED_ROOT/restored/<original path>  (default: plan only)\n        [--cluster-size N] default 262144\n\nHow names are found (works only on what is already on the destination disk, the source is not needed):\n  * A group = consecutive zero-length entries of one directory.  zero_groups.tsv says where on disk the data of\n    the group had to start (right after the previous file of that directory).\n  * The carved pieces that follow that point are aligned IN ORDER with the entries of the group.  A pair counts\n    as proven when the type fits and the capture time stored inside the file (EXIF / QuickTime) equals the\n    creation time of the directory entry (one constant offset per group is allowed: time zone, DST), or when a\n    RED clip carries the entry's own name.  Pieces between two proven neighbours are accepted \"by position\".\n  * A file that was cut off (size = whole clusters) is completed with the piece that follows it on disk\n    (\"_TAIL.bin\"); the file's own structure must then end exactly inside that piece, otherwise nothing is done.\n\nOutputs in OUT_DIR:  restore_plan.tsv (one line per entry), restore_groups.tsv (one line per group),\n                     restore_moves.tsv (what --apply moved, appended), exif_cache.json"
+  },
+  {
+   "file": "restore2.py",
+   "group": "carve",
+   "title": "0 字节文件找回内容",
+   "what": "用扫空闲区切出的片段，给 0 字节的文件找回内容",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "restore2.py MANIFEST.tsv ZERO_GROUPS.tsv ZERO_FILES.tsv RECOVERED_ROOT OUT_DIR [--apply] [--group N ...]"
+   ],
+   "doc": "restore2.py - phase 2: give the 0-byte files their content back, using the pieces carve_free.py saved from the free\nspace (all kinds: found by signature, by FAT chain, deleted entries with names).  Successor of restore_names.py, which\nonly looked at signature pieces in one free run behind the folder.\n\n  restore2.py MANIFEST.tsv ZERO_GROUPS.tsv ZERO_FILES.tsv RECOVERED_ROOT OUT_DIR [--apply] [--group N ...]\n              [--extra-moves TSV ...] [--min-support 2]\n\nEvidence, per 0-byte entry (only one-to-one, unambiguous matches are used):\n  deleted twin   a deleted entry with the same file name and the same modification time (+-2 s) whose data was\n                 saved complete (named/)                                                  -> proven\n  embedded name  a RED chunk names itself in its header; exactly one piece has the name   -> proven\n  capture time   the capture time inside a complete piece (EXIF date, QuickTime creation time; for videos also the\n                 end = creation + duration) equals the entry's date up to ONE time-zone offset for the whole folder\n                 (a multiple of 15 min, +-2 s).  The offset must be supported by >= min-support entries of the folder,\n                 or by two independent times of the same video (start and end).  An entry is used only if exactly\n                 one piece fits it and that piece fits no other entry.\nWrites OUT_DIR/restore2_plan.tsv, restore2_groups.tsv, piece_times.json (cache).  With --apply the matched pieces are\nrenamed (same disk, no copy) to RECOVERED_ROOT/restored/<original path> with the entry's dates; restore2_moves.tsv\nrecords every move.  Nothing is read from or written to the source volume."
+  },
+  {
+   "file": "restore_counter.py",
+   "group": "carve",
+   "title": "按相机编号定照片",
+   "what": "几张候选照片里哪张是哪个 0 字节文件：按相机自己的编号决定",
+   "safety": "moves",
+   "needs": [
+    "exiftool"
+   ],
+   "usage": [
+    "restore_counter.py MANIFEST.tsv ZERO_FILES.tsv RESTORE2_DIR RECOVERED_ROOT OUT_DIR"
+   ],
+   "doc": "restore_counter.py - phase 2c: settle the 0-byte photos that restore2.py left AMBIGUOUS (several shots in the same\nsecond fit the time) with the camera's own shot counter.\n\n  restore_counter.py MANIFEST.tsv ZERO_FILES.tsv RESTORE2_DIR RECOVERED_ROOT OUT_DIR\n                     [--extra-moves TSV ...] [--group N ...] [--min-proven 20] [--apply]\n\nEvery camera writes a running counter into each photo (Canon: ShutterCount, Nikon: FileNumber / ShutterCount,\nFujifilm: ImageCount), and the file number in the name (0J8A0123, DSC_0001, DSCF0001) runs with it.\nFor each folder (restore2 group) the photos restore2 already PROVED (by time, one-to-one) give the relation\ncounter - file number = k.  A counter is used for the folder only if it is the same k for ALL proven photos of the\nfolder (at least --min-proven of them, one camera serial number), so the relation is checked, not assumed.\nAn AMBIGUOUS entry then gets the piece that\n    * fits its time exactly as restore2 requires (same class, same folder time offset, +-2 s),\n    * comes from the same camera (serial number), and\n    * carries counter == file number + k;\nonly if exactly one such piece exists (or all such pieces are byte-identical).\nWith --apply the piece is renamed (same disk) to RECOVERED_ROOT/restored/<mirror path> with the entry's dates;\nOUT_DIR/restore_counter_moves.tsv records every move (same format as restore2_moves.tsv).\nNothing is read from or written to the source volume."
+  },
+  {
+   "file": "counter_check.py",
+   "group": "carve",
+   "title": "复核照片编号",
+   "what": "放回原名的照片，相机编号对不对得上",
+   "safety": "read",
+   "needs": [
+    "exiftool"
+   ],
+   "usage": [
+    "counter_check.py RESTORE2_DIR RECOVERED_ROOT OUT.tsv"
+   ],
+   "doc": "counter_check.py - check every photo that restore2.py (and the earlier restore steps) put back under an original name,\nwith the camera's own shot counter.  Reads only.\n\n  counter_check.py RESTORE2_DIR RECOVERED_ROOT OUT.tsv\n\nFor each restored photo (cr3 / jpeg / raw) the camera counter (Nikon FileNumber, Canon ShutterCount, Fujifilm\nImageCount, others ShutterCount) is read with exiftool, and k = counter - file number in the name.\nWithin one folder and one camera, k only changes where the camera numbered something that is not a photo (a video\nclip) or where the numbering was reset; a photo whose k differs from BOTH neighbours (by file number) that agree\nwith each other got the content of another shot.  Nikon's FileNumber is the file number itself (k must be 0).\nOUT.tsv: one row per restored photo, with k, the neighbours' k and the verdict (OK / SUSPECT / NO_COUNTER)."
+  },
+  {
+   "file": "counter_fix.py",
+   "group": "carve",
+   "title": "纠正放错的照片",
+   "what": "按相机编号把放错的照片换回来",
+   "safety": "moves",
+   "needs": [
+    "exiftool"
+   ],
+   "usage": [
+    "counter_fix.py MANIFEST.tsv ZERO_FILES.tsv RESTORE2_DIR COUNTER_CHECK.tsv RECOVERED_ROOT MIRROR_ROOT OUT_DIR"
+   ],
+   "doc": "counter_fix.py - give every 0-byte photo of a folder the shot that the camera's own counter says is its own, and correct\nthe photos that restore2.py placed by capture time onto the wrong shot of a burst.\n\n  counter_fix.py MANIFEST.tsv ZERO_FILES.tsv RESTORE2_DIR COUNTER_CHECK.tsv RECOVERED_ROOT MIRROR_ROOT OUT_DIR\n                 [--group N ...] [--extra-moves TSV ...] [--apply]\n\nThe rule, per folder and camera (serial number):\n    Nikon:            FileNumber (inside the photo)            == file number in the name\n    Canon, Fujifilm:  counter (ShutterCount / ImageCount)       == file number + K - V(file number)\nwhere V(n) = how many files of the same camera numbering BELOW n in the folder are not photos (video clips take a file\nnumber but no shutter count).  K is not assumed: the restored photos of the folder give k = counter - n + V(n) each;\nalong the file numbers these form runs.  A run of at least 4 file numbers is trusted.  A photo gets the K of the\ntrusted run it lies in, or of the trusted runs on both sides when they agree; otherwise it is left alone.\nShorter runs between agreeing runs are photos that got another shot's content.\nContents considered: the photos already restored for the folder, and the unused pieces (carved / chain, complete)\nof the same type whose capture time lies within +-60 s of an entry of the folder (with the folder's time offset).\nA photo gets a content only if exactly one content (or byte-identical ones) carries the right counter and serial.\nWith --apply: contents that are in the wrong place go to a holding folder first, then every content is renamed to\nRECOVERED_ROOT/restored/<mirror path> with the entry's dates; contents no photo of the folder wants end in\nRECOVERED_ROOT/unassigned_by_counter/<folder>/.  OUT_DIR/counter_fix_moves.tsv records every rename (same columns as\nrestore2_moves.tsv).  Only renames on the rescue disk; nothing is read from or written to the source volume."
+  },
+  {
+   "file": "recon_from_raw.py",
+   "group": "carve",
+   "title": "拼回被切开的文件",
+   "what": "一个文件被切成几块找回时，按盘上原始位置拼回整份",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "recon_from_raw.py DEVICE DUALWALK_DIR OUT_DIR LOG  SPEC [SPEC ...]"
+   ],
+   "doc": "recon_from_raw.py - rebuild a whole free-space file whose pieces were carved separately (e.g. a camera JPEG whose\nmain image and embedded preview were carved as two files), by reading its contiguous clusters straight from the\nexFAT device (read-only) and proving that every byte we already have in the carved pieces is identical.\n\n  recon_from_raw.py DEVICE DUALWALK_DIR OUT_DIR LOG  SPEC [SPEC ...]\n  SPEC = FIRST_CARVED_PATH:TOTAL_LENGTH[:OTHER_CARVED_PATH ...]\n\nThe first cluster is the number in FIRST_CARVED_PATH's file name; every carved piece is placed at\n(its cluster number - first cluster) * cluster size and compared byte for byte with what the device holds there.\nOnly when all pieces match is OUT_DIR/<first cluster>_whole.<ext> written (via .partial, never overwriting).\nNothing is ever written to DEVICE."
+  },
+  {
+   "file": "tar_scan.py",
+   "group": "carve",
+   "title": "找已删除的 .tar",
+   "what": "在空闲区找已删除的 .tar 包还剩下什么",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "tar_scan.py DEVICE DUALWALK_DIR OUT.tsv FROM_CLUSTER TO_CLUSTER"
+   ],
+   "doc": "tar_scan.py - look for what is left of DELETED .tar archives in the FREE clusters of an exFAT volume.\nThe device is opened O_RDONLY; nothing is written except OUT.tsv.\n\nInside a tar every member starts with a 512-byte header (\"ustar\" at byte 257, octal checksum at 148).\nThe headers sit on 512-byte steps of the archive, so they are almost never at the start of a 256 KiB\ncluster - the cluster-based free-space carver does not see them. This scan checks every 512-byte step.\n\n  tar_scan.py DEVICE DUALWALK_DIR OUT.tsv FROM_CLUSTER TO_CLUSTER\n\nPer header: byte offset, cluster, type, member path (pax 'path' applied), size, mtime, how many of the\nclusters holding the member's data are still free, and whether the next header (or the end-of-archive\nzero block) sits exactly where this member says it should - that is the proof that the data in between\nwas not overwritten."
+  },
+  {
+   "file": "ghost_match.py",
+   "group": "carve",
+   "title": "没名字的找回文件",
+   "what": "没名字的找回文件，和幽灵文件夹对一对",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "ghost_match.py CARVE_MANIFEST.tsv COPY_MANIFEST.tsv RECOVERED_ROOT OUT_CSV"
+   ],
+   "doc": "ghost_match.py - what the free-space recovery found WITHOUT a file name (carved / chain items: video, audio, photos),\nsorted out against the main copy: an item byte-for-byte equal to a file already on Rescue is a duplicate; every other\nitem is described by its camera and recording date (RED clips by the clip name in their header, everything else by\nexiftool), so that the 23 ghost folders (folders whose file records are gone) can be checked against them.\nRead-only except OUT_CSV.\n\n  ghost_match.py CARVE_MANIFEST.tsv COPY_MANIFEST.tsv RECOVERED_ROOT OUT_CSV"
+  },
+  {
+   "file": "end_time_match.py",
+   "group": "carve",
+   "title": "按结束时间配对",
+   "what": "缺失的视频按拍摄结束时间配对，写出计划",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "end_time_match.py FOLDER SHIFT_SECONDS PLAN.tsv [--name-re REGEX]"
+   ],
+   "doc": "end_time_match.py - read-only matcher; writes only a plan for assemble.py.  For missing 0-byte videos of a folder whose\nfile times carry only the END of the recording (creation time == modification time, as this Sony camera writes them),\nfind the complete carved video (carved/, with its index) whose recording end (mvhd creation + duration) equals the\n0-byte file's modification time plus one fixed shift for the whole folder (camera clock vs file times), within 2 s.\nrestore2.py wanted start AND end to fit for a single video, so these were never matched.\n\n  end_time_match.py FOLDER SHIFT_SECONDS PLAN.tsv [--name-re REGEX]\n\nOnly one-to-one matches go into the plan (MOVE: the carved file is renamed to its original name under restored/;\nno copy).  A file or a target with more than one partner is listed as AMBIGUOUS on stdout and left out."
+  },
+  {
+   "file": "assemble.py",
+   "group": "carve",
+   "title": "按计划放回",
+   "what": "按计划把找回的内容放到原来的名字下",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "assemble.py PLAN.tsv OUT_ROOT LOG.tsv [--apply]"
+   ],
+   "doc": "assemble.py - put recovered files under their original names, following a plan.  Used for files whose content was\nfound in the free space (deleted 0-byte files, cut-off files whose rest lies in a separate piece).\n\n  assemble.py PLAN.tsv OUT_ROOT LOG.tsv [--apply]\n\nPLAN.tsv columns (tab separated, header line first):\n  dest        path relative to OUT_ROOT (the original path on the source volume)\n  action      MOVE   the single part is a whole recovered file: it is renamed to dest (no copy, no extra space)\n              BUILD  the parts are copied one after the other into a new file dest\n  parts       ';'-separated:  /abs/path            the whole file\n                              /abs/path@OFFSET+LEN  LEN bytes from OFFSET\n                              ZERO+LEN             LEN zero bytes (trailing zeros that were trimmed when the piece was saved)\n  size        the size dest must have (checked before anything is written)\n  mtime ctime times to give dest (Unix seconds; 0 = leave)\n  evidence    why the parts are this file (kept in the log)\n\nRules: nothing is ever written to the source volume; MOVE only takes files from the recovery area (never from the\nmirror); a dest that already exists is left alone; BUILD writes DEST.partial and renames it when complete.\nWithout --apply only checks are made and the result of each line is printed."
+  },
+  {
+   "file": "unnamed_restore.py",
+   "group": "carve",
+   "title": "没名字的放回原名",
+   "what": "把没名字的找回文件放回对应的 0 字节文件名下",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "unnamed_restore.py PLAN.tsv CARVE_MANIFEST.tsv COPY_MANIFEST.tsv RECOVERED_ROOT MIRROR_ROOT MOVES_LOG.tsv [--apply]"
+   ],
+   "doc": "unnamed_restore.py - put recovered files that had no name (carve outputs) back under the name of the 0-byte file\nthey were proven to be (PLAN.tsv: carved, dest, method, evidence).  Without --apply only checks and prints.\nMoves within the rescue disk only (rename); the 0-byte file in the main copy is only read; nothing is deleted.\n\n  unnamed_restore.py PLAN.tsv CARVE_MANIFEST.tsv COPY_MANIFEST.tsv RECOVERED_ROOT MIRROR_ROOT MOVES_LOG.tsv [--apply]\n\nChecks per row: the carved file is there with the size and the checksum the carve manifest gives; the file of that\nname in the main copy is 0 bytes long; nothing is at RECOVERED_ROOT/restored/<dest> yet.  The moved file gets the\noriginal file's times (from the copy manifest)."
+  },
+  {
+   "file": "organize_unnamed.py",
+   "group": "carve",
+   "title": "整理没名字的文件",
+   "what": "查不到原名的找回文件：起个好认的名字、分类放好",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "organize_unnamed.py PLAN.tsv [--apply]"
+   ],
+   "doc": "organize_unnamed.py - give the free-space files that have no name and no known folder a readable name and put them,\nsorted by kind, under $RESCUE_RECOVERED/<FOLDER>/; files that are not real files (garbage a\ncarver mistook for text) go to $RESCUE_WORK/superseded/carved_junk_1207/.\nMoves only (same volume, os.rename); deletes nothing; never overwrites.  Also writes FOLDER/说明.txt.\n\n  organize_unnamed.py PLAN.tsv [--apply]\n\nPLAN columns: src (relative to _Recovered_from_FreeSpace) | dst (relative to _Recovered_from_FreeSpace, or\n'JUNK:<name>' for _rescue_work/superseded/carved_junk_1207/<name>) | note (Chinese, goes into 说明.txt)\nLog: logs/merge/unnamed_organize_1207.tsv (one row per file), one line in logs/merge/README_moves.txt."
+  },
+  {
+   "file": "place_unnamed.py",
+   "group": "carve",
+   "title": "没名字的素材归一处",
+   "what": "按清单把没名字的素材放进一个文件夹",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "place_unnamed.py LIST.csv MIRROR_ROOT TARGET_SUBFOLDER LOG_DIR --match TEXT --prefix PREFIX [--apply]"
+   ],
+   "doc": "place_unnamed.py - put found files that have lost their names (rows of 报告/空闲区里没有名字的素材_清单.csv) into a\nfolder of the MIRROR the user named, each under a name made from its capture time.  Never touches the source volume.\nNothing is deleted or overwritten: a file is moved (same disk) only if nothing is at its new place yet.\n\n  place_unnamed.py LIST.csv MIRROR_ROOT TARGET_SUBFOLDER LOG_DIR --match TEXT --prefix PREFIX [--apply]\n\nRows whose first column (\"可能属于\") starts with TEXT are taken.  New name: PREFIX_YYYYMMDD_HHMMSS.<ext> from the\ncapture time column (\"拍摄时间\", local time); a second file of the same second gets _2, _3 ...  The file must still be\nwhere the list says (under $RESCUE_RECOVERED) with the size the list gives.  Its modification\ntime is set to the end of the recording (capture time + duration), as a camera leaves it.\nWithout --apply only LOG_DIR/place_unnamed_plan.tsv is written; with --apply every move is appended to\nLOG_DIR/place_unnamed_log.tsv (time, action NEW_FROM_FOUND, mirror path, bytes, where it was under\n_Recovered_from_FreeSpace, modification time set).  merge_log.tsv is left alone: its last column means a backup there."
+  },
+  {
+   "file": "place_identified.py",
+   "group": "carve",
+   "title": "后来查出原名的",
+   "what": "后来查出原名的找回文件，按证据放回原文件夹",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "place_identified.py PLAN.tsv [--apply]"
+   ],
+   "doc": "place_identified.py - put free-space files whose original name was worked out later (evidence per file) into their\nown folder in the mirror, in place of the 0-byte placeholder there.  Never touches the source volume; deletes nothing:\nthe placeholder goes to BACKUP_ROOT/<path>.\n\n  place_identified.py PLAN.tsv [--apply]\n\nPLAN.tsv (tab separated, with header): src (relative to $RESCUE_RECOVERED), dst (relative to\n$RESCUE_DEST), evidence (Chinese text for the user).\nA move is done only if the source file exists and is not empty, and the mirror file is a 0-byte placeholder (or\nabsent with an existing folder).  The new file gets the placeholder's access/modify times (the original times).\nEach move is logged: logs/merge/merge_log.tsv (REPLACE_EMPTY or NEW), logs/unnamed_restore/unnamed_moves.tsv\n(with sha256 and the evidence), logs/merge/README_moves.txt."
+  },
+  {
+   "file": "carved_retire.py",
+   "group": "carve",
+   "title": "挪走用过的片段",
+   "what": "已经用上或重复的空闲区片段，逐字节确认后挪到工作文件夹",
+   "safety": "moves",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "carved_retire.py PLAN.tsv [--apply]"
+   ],
+   "doc": "carved_retire.py - move free-space pieces that are no longer needed (their bytes are already in a mirror file, or they\nare an exact copy of a mirror file) out of $RESCUE_RECOVERED into\n$RESCUE_WORK/superseded/carved_used_or_duplicate_1207/, after proving it byte for byte.\nMoves only (same volume, os.rename); deletes nothing; never overwrites.\n\n  carved_retire.py PLAN.tsv [--apply]\n\nPLAN columns: src (relative to _Recovered_from_FreeSpace) | mirror (relative to $RESCUE_DEST) | piece_from |\npiece_to (or 'end') | mirror_at (a number, or 'mdat' = where the mirror file's mdat payload starts, with piece_from\n'mdat' = where the piece's mdat payload starts) | why\n(12-07) piece_from 'packets', piece_to SECONDS, mirror_at 'packets': for a clip that was remuxed - every video and\naudio packet of the mirror file must equal, in order, the packets of the piece's first SECONDS (ffmpeg framemd5).\nOtherwise the bytes piece[piece_from:piece_to] must equal mirror[mirror_at:...]: compared in full up to 256 MiB, otherwise\nthe first and last 4 MiB and 64 evenly spaced 1 MiB blocks.  One row per file in logs/merge/carved_retire_1207.tsv,\none summary line in logs/merge/README_moves.txt."
+  },
+  {
+   "file": "zero_pieces_survey.py",
+   "group": "carve",
+   "title": "找 0 字节视频的索引",
+   "what": "还缺的 0 字节视频：在盘上找它们的索引",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "zero_pieces_survey.py DEVICE OUT.tsv"
+   ],
+   "doc": "zero_pieces_survey.py - read-only.  For the 0-byte MP4/MOV files that are still missing, look for videos whose index\n(moov, written at the END of the file) was saved apart from the file's start, so the name/time matching could not see\nthem: the start piece (carved, ftyp + mdat header, no index) and the index (an orphan moov, logs/carve1/carve1.moov.tsv)\nlie in different carved pieces.  One DJI clip of the rescue was such a file (rebuilt from 2 pieces).\n\n  zero_pieces_survey.py DEVICE OUT.tsv\n\n1. every orphan moov is read from the raw device: creation time + duration (mvhd), range of its chunk offsets;\n2. a moov belongs to a missing 0-byte file when its start time (UTC) equals the file's creation time, or its end time\n   equals the file's modification time, within 2 s after one whole-quarter-hour time-zone shift (|shift| <= 14 h);\n3. start pieces whose mdat ends at the moov's position inside its cluster (mdat end % cluster size == moov offset in\n   its cluster) and whose mdat holds every chunk of the moov are listed with the moov;\n4. \"direct\": the carved piece holding the moov, put right after the start piece, puts the moov exactly at the mdat end.\nNothing is written except OUT.tsv."
+  },
+  {
+   "file": "zero_pieces_back.py",
+   "group": "carve",
+   "title": "找 0 字节视频的数据",
+   "what": "索引在文件末尾的 0 字节视频：数据片段在哪里",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "zero_pieces_back.py DEVICE SURVEY.tsv OUT.tsv [--folder-shift FOLDER=SECONDS:start|end ...]"
+   ],
+   "doc": "zero_pieces_back.py - read-only.  For missing 0-byte videos whose index (moov at the end of the file) was found on the\ndisk but no start piece (zero_pieces_survey.py rows without a start piece), look at the disk in front of the index:\nif the file was stored in one piece, it began at the cluster boundary just far enough in front of the index for all\nof its data (the index lists every chunk's offset; chunk sizes come from the sample tables).\n\n  zero_pieces_back.py DEVICE SURVEY.tsv OUT.tsv [--folder-shift FOLDER=SECONDS:start|end ...]\n\nOnly rows whose time shift is the one given for their folder are taken (the camera clock differs from the file times\nby one fixed amount per folder); without --folder-shift every row is taken.\nPer row: last chunk end (= where the index should start), the cluster where the file would begin, what is there\n(first 12 bytes; 'ftyp' = a file start), how many clusters from there to the index are in use now (bitmap of\n12-02), and which carved piece covers the start cluster."
+  },
+  {
+   "file": "spotlight_unpack.py",
+   "group": "carve",
+   "title": "解开 Spotlight 索引",
+   "what": "解开 Spotlight 索引的一份拷贝，用来找丢失的文件名",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "spotlight_unpack.py STORE.db OUT.bin"
+   ],
+   "doc": "spotlight_unpack.py - unpack every LZ4 block (\"bv41\" ... \"bv4$\", Apple's framing) of a Spotlight store.db copy into one\nfile, so the text inside (file names, paths, camera models...) can be searched.  Uses macOS libcompression.  Read-only\non the input.\n\n  spotlight_unpack.py STORE.db OUT.bin"
+  },
+  {
+   "file": "psid_tree.py",
+   "group": "carve",
+   "title": "从 Spotlight 重建文件夹树",
+   "what": "从 Spotlight 的 psid.db 拷贝里读出编号、上级和名字，重建文件夹树",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "psid_tree.py PSID.db OUT.tsv FOLDER_PATH ..."
+   ],
+   "doc": "psid_tree.py - read the (id, parent id, name) records out of a copy of a Spotlight psid.db (the index's path store) and\nlist what Spotlight had recorded INSIDE given folders.  Two record layouts are seen:\n  A: 04 X | parent u64 | len u16 | name\\0 | 2 bytes | id u32        B: X 04 | id u32 | parent u64 | len u16 | name\\0\nwith X == 12 + len.  Read-only on the input.\n\n  psid_tree.py PSID.db OUT.tsv FOLDER_PATH ..."
+  },
+  {
+   "file": "cut_candidates.py",
+   "group": "cut",
+   "title": "哪些文件被截断了",
+   "what": "现存文件里哪些像是被截断的，截断处后面是什么（不碰盘）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "cut_candidates.py DUALWALK_DIR OUT.tsv"
+   ],
+   "doc": "cut_candidates.py - which still existing files look CUT OFF, and what lies behind the cut?   (snapshot only, no disk I/O)\n\n  cut_candidates.py DUALWALK_DIR OUT.tsv\n\nA file is a candidate when its length is a whole number of clusters and the cluster behind its last one is free.\nFor every candidate the old FAT tells what follows the cut point P:\n  zero      free clusters whose FAT entries are empty, counted up to the first cluster that is allocated or has a FAT entry\n  chain     a FAT chain that starts in free space at P, or right behind the empty stretch (clusters, pieces, how it ends)\nOUT.tsv: path size clusters chain_flag last_cluster cut_point zero_stretch stop_kind chain_head chain_clusters chain_runs chain_end"
+  },
+  {
+   "file": "cut_check.py",
+   "group": "cut",
+   "title": "能不能补全",
+   "what": "“现存部分 + 截断后面的数据”能不能证明是一个完整的文件",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "cut_check.py DEVICE DUALWALK_DIR CUT_CANDIDATES.tsv OUT.tsv [--r3d N]"
+   ],
+   "doc": "cut_check.py - for every cut-off file found by cut_candidates.py: does \"what still exists + what lies behind the cut\"\nmake a complete file?   Read-only: the FAT/bitmap snapshot plus a few small raw reads per file.\n\n  cut_check.py DEVICE DUALWALK_DIR CUT_CANDIDATES.tsv OUT.tsv [--r3d N]\n\nThe stream that is tested:  the file's own clusters  +  the empty-FAT stretch behind the cut  +  the FAT chain that follows.\n  ISO-BMFF / QuickTime  the chain of top-level boxes is followed through the stream (only the box headers are read)\n  RIFF                  the length stored in the header\n  R3D (first N files)   the chunk chain is followed across the cut\nverdict: PROVEN_EXACT      the structure ends in the last cluster of the stream (cluster counts agree exactly)\n         PROVEN_LONGER     the structure ends inside the stream, the stream has clusters to spare\n         NEEDS_MORE        the structure is intact across the cut but wants more data than the stream holds\n         BROKEN_AT_CUT     the structure does not continue behind the cut in this arrangement\n         NO_RULE           no structure rule for this type"
+  },
+  {
+   "file": "complete_cut.py",
+   "group": "cut",
+   "title": "补全截断的文件",
+   "what": "把证明能补全的截断文件写成完整版",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "complete_cut.py DEVICE DUALWALK_DIR CUT_CANDIDATES.tsv CUT_CHECK.tsv COPY_MANIFEST OUT_ROOT LOG.jsonl"
+   ],
+   "doc": "complete_cut.py - phase 2: write the complete version of every cut-off file that cut_check.py PROVED completable.\n\n  complete_cut.py DEVICE DUALWALK_DIR CUT_CANDIDATES.tsv CUT_CHECK.tsv COPY_MANIFEST OUT_ROOT LOG.jsonl\n                  [--only RELPATH] [--apply]\n\nThe data is read from the raw source device, READ-ONLY, exactly as cut_check.py tested it:\n    the file's own clusters (FAT snapshot)  +  the empty-FAT stretch behind the cut  +  the FAT chain that follows,\ncut to the length the file structure gives (file_bytes).  Nothing is written to the source.\nChecks for every file (all must pass, otherwise nothing is kept):\n    * the first live_bytes of the result have the SHA-256 the main copy recorded for the cut file\n      (the part that survived is byte for byte the file in the mirror)\n    * ISO/QuickTime: the top-level boxes run exactly to the end and contain the index (moov) and the media (mdat)\n      RIFF: the length in the header is the file length\nThe result goes to OUT_ROOT/<original path> (written as .partial, renamed when complete), with the cut file's dates.\nWithout --apply only the plan is printed.  Files already written (dest exists) are skipped, so it can be run again."
+  },
+  {
+   "file": "tail_probe.py",
+   "group": "cut",
+   "title": "缺的部分在哪",
+   "what": "索引还在的截断视频：缺的部分在盘上哪些簇",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "tail_probe.py DEVICE DUALWALK_DIR MIRROR_FILE FIRST_CLUSTER NOFAT(0/1) LIVE_BYTES FILE_BYTES OUT.json"
+   ],
+   "doc": "tail_probe.py - for a cut file whose index (moov) is in the part that survived: which clusters of the source disk hold\nthe missing rest?  Every missing cluster of the file is tested against the index: where a video frame starts inside\nit, the bytes there must be the frame's own NAL units (lengths that run exactly to the frame end, valid headers);\nProRes frames must start with their size and 'icpf'.  Read-only (raw device).\n\n  tail_probe.py DEVICE DUALWALK_DIR MIRROR_FILE FIRST_CLUSTER NOFAT(0/1) LIVE_BYTES FILE_BYTES OUT.json\n                [--scan N]      search N clusters before and after the end of the surviving part (default 65536)\n\nResult: a list of extents  (file cluster j .. j+n-1  <-  disk cluster c .. c+n-1)  with how many frame starts each one\nproved, and the file clusters still missing."
+  },
+  {
+   "file": "tail_search.py",
+   "group": "cut",
+   "title": "一帧一帧找回来",
+   "what": "索引还在、缺的部分分散在盘上：按索引一帧一帧找回来",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "tail_search.py DEVICE DUALWALK_DIR TARGETS.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT REVIEW_ROOT LOG.jsonl"
+   ],
+   "doc": "tail_search.py - complete a cut MP4/MOV whose index (moov) survived, when its missing rest lies on the source disk in\npieces (it was written at the same time as other files, so its clusters are interleaved with theirs).  Read-only on the\nsource; writes only with --apply, to OUT_ROOT/<mirror path> (or to REVIEW_ROOT when some clusters could not be pinned).\n\n  tail_search.py DEVICE DUALWALK_DIR TARGETS.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT REVIEW_ROOT LOG.jsonl\n                 [--apply] [--window 8192] [--reserve-gb 150]\n\nTARGETS.tsv: path, first (first cluster), nofat (1/0), live (bytes surviving), file_bytes (from the index).\n\nHow the missing clusters are placed, one after the other:\n  * proposal: the next cluster on the disk, except that a cluster in use now or carrying an old link or end mark of\n    some chain is passed over (another file's), and where the previous cluster still has its own old link it is followed;\n  * every video frame the index places in the missing part is checked where the proposal puts it: H.264/HEVC frames\n    must be NAL units chaining exactly to the frame end with valid headers, ProRes frames start with their size and\n    'icpf', R3D NE frames are an 'NRAW' box of exactly their size;\n  * when a frame fails, the NAL unit (or frame start) where it fails names the first wrong cluster; free clusters\n    after (then before) the last good one are searched for the one that makes this frame AND the next two frames\n    check out exactly; the placement continues from there.\nClusters between the last checked point and a jump that hold no frame or NAL start cannot be pinned by the index: when\nthere are any, the file is written to REVIEW_ROOT instead of OUT_ROOT and the log names them."
+  },
+  {
+   "file": "tail_complete.py",
+   "group": "cut",
+   "title": "补上紧跟着的部分",
+   "what": "缺的部分紧跟在现存部分后面：直接补全",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "tail_complete.py DEVICE DUALWALK_DIR CUT_CANDIDATES.tsv CUT_CHECK.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT LOG.jsonl"
+   ],
+   "doc": "tail_complete.py - phase 2b: complete cut-off MP4/MOV files whose missing rest still lies right behind the part that\nsurvived on the source disk (the file was written as one contiguous run; chkdsk cut it and freed the rest).\n\n  tail_complete.py DEVICE DUALWALK_DIR CUT_CANDIDATES.tsv CUT_CHECK.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT LOG.jsonl\n                   [--only RELPATH ...] [--skip-list TSV] [--apply] [--reserve-gb 150]\n\nHypothesis tested per file: the bytes after the surviving part follow on the disk without a gap, starting in the\ncluster after the last surviving one.  It is accepted only if the file's OWN index proves it:\n  * the top-level boxes run on from the surviving part to a complete index (moov): either the moov was in the\n    surviving part, or a moov box is found exactly where the mdat ends;\n  * every frame the index places in the missing part is what the index says, read from the disk at that place:\n    H.264/HEVC frames are NAL units that run exactly to the frame end, ProRes frames start with their size and 'icpf',\n    AAC frames have a valid first element, DJI metadata frames parse and carry their clock, JPEG samples start FFD8;\n  * at least one checked frame lies in the missing part, and not a single checked frame is wrong.\nWith --apply an accepted file is written to OUT_ROOT/<mirror path> (.partial first, renamed when complete): the surviving\npart is copied from the mirror, the rest is read from the raw device (READ-ONLY), with the cut file's dates.\nNothing is written to the source.  LOG.jsonl gets one row per file (verdict, frames checked, bad frames, sha256)."
+  },
+  {
+   "file": "tail_complete2.py",
+   "group": "cut",
+   "title": "补上别处的部分",
+   "what": "缺的部分在盘上别的地方：找到后补全",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "tail_complete2.py DEVICE DUALWALK_DIR CUT_CANDIDATES.tsv CUT_CHECK.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT LOG.jsonl"
+   ],
+   "doc": "tail_complete2.py - phase 2b: complete cut-off MP4/MOV files whose missing rest still lies on the source disk behind\nthe part that survived.  Same as tail_complete.py, plus a second way to place the missing clusters:\n  contiguous  the clusters right behind the last surviving one, one after the other;\n  chain       the same, except that where a freed cluster still carries its old allocation-table link (chkdsk cut the\n              file and freed the clusters, but left the link), the link is followed: the file jumped there.\n  skip        the same as contiguous, except that clusters which are in use now, or which carry an old link (or end\n              mark) of some chain, are passed over: they belonged to another file written at the same time (the two\n              files' clusters were interleaved; this file's own links were cleared).\n  hybrid      chain where the previous cluster still has its own old link, skip otherwise.\nThe ways are tried in the order given (--ways); the first one the file's own index PROVES (rules below) is used.  A way\nthat passes through clusters in use by another file now is not accepted (PROVEN_BUT_CLUSTERS_IN_USE).\n\n  tail_complete2.py DEVICE DUALWALK_DIR CUT_CANDIDATES.tsv CUT_CHECK.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT LOG.jsonl\n                   [--only RELPATH ...] [--skip-list TSV] [--apply] [--reserve-gb 150] [--ways contiguous,chain]\n\nHypothesis tested per file: the bytes after the surviving part follow on the disk without a gap, starting in the\ncluster after the last surviving one.  It is accepted only if the file's OWN index proves it:\n  * the top-level boxes run on from the surviving part to a complete index (moov): either the moov was in the\n    surviving part, or a moov box is found exactly where the mdat ends;\n  * every frame the index places in the missing part is what the index says, read from the disk at that place:\n    H.264/HEVC frames are NAL units that run exactly to the frame end, ProRes frames start with their size and 'icpf',\n    AAC frames have a valid first element, DJI metadata frames parse and carry their clock, JPEG samples start FFD8;\n  * at least one checked frame lies in the missing part, and not a single checked frame is wrong.\nWith --apply an accepted file is written to OUT_ROOT/<mirror path> (.partial first, renamed when complete): the surviving\npart is copied from the mirror, the rest is read from the raw device (READ-ONLY), with the cut file's dates.\nNothing is written to the source.  LOG.jsonl gets one row per file (verdict, frames checked, bad frames, sha256)."
+  },
+  {
+   "file": "tail_partial.py",
+   "group": "cut",
+   "title": "只找回一部分时",
+   "what": "只找回一部分：把能用的整理成能播的文件",
+   "safety": "new",
+   "needs": [
+    "raw",
+    "ffmpeg"
+   ],
+   "usage": [
+    "tail_partial.py DEVICE DUALWALK_DIR TARGETS.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT SUPERSEDED_ROOT LOG.jsonl"
+   ],
+   "doc": "tail_partial.py - for a cut video whose index survived but whose missing part tail_search.py could follow only up to\na point (its verdict NOT_FOUND), write everything up to that point as a file of its own with a shortened index (the\nsurviving part plus the frames tail_search proved), so that it plays on its own.\nRead-only on the source; writes only OUT_ROOT/<mirror path> (an earlier file there is first moved to SUPERSEDED_ROOT,\nnever deleted) and one JSON line per file to LOG.\n\n  tail_partial.py DEVICE DUALWALK_DIR TARGETS.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT SUPERSEDED_ROOT LOG.jsonl\n                  SEARCH_LOG.jsonl PATH... [--reserve-gb 150]\n\nThe placement of the missing clusters is redone exactly as tail_search.py does it (same rules, same disk snapshot) and\nmust stop at the same frame as SEARCH_LOG says (frames_good, good_until), else nothing is written.  The file is cut at\nthe start of the first frame that could not be found, its index shortened with trim_index.trim (whole frames only),\nand every kept frame checked again in the written file (RED: frame headers; other codecs: decoded whole by ffmpeg).\nWhere the search had to look for the continuation, the frame just before that place is listed as \"suspect\": its\nstart checked out, but the clusters between its first cluster and the place found are not pinned by anything; the\ntime of each is given."
+  },
+  {
+   "file": "shared_complete.py",
+   "group": "cut",
+   "title": "和别的文件共用位置时",
+   "what": "跟到底了、但和别的文件共用簇的视频：写出来",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "shared_complete.py DEVICE DUALWALK_DIR TARGETS.tsv COPY_MANIFEST MIRROR_ROOT REVIEW_ROOT LOG.jsonl"
+   ],
+   "doc": "shared_complete.py - write out a cut video that tail_search.py followed to its very end (every frame checked out) but\ndid not write because a few of the clusters it runs through are in use by other files now (verdict\nPROVEN_BUT_CLUSTERS_SHARED).  The whole file goes to REVIEW_ROOT/<mirror path>, with the list of the frames that lie\nin those clusters (and their times), for the user to look at.\nRead-only on the source and on the mirror; writes only REVIEW_ROOT/<mirror path> (never over an existing file) and one\nJSON line per file to LOG.\n\n  shared_complete.py DEVICE DUALWALK_DIR TARGETS.tsv COPY_MANIFEST MIRROR_ROOT REVIEW_ROOT LOG.jsonl\n                     SEARCH_LOG.jsonl PATH... [--reserve-gb 150]\n\nThe placement is rebuilt from the same rules as tail_search.py (same disk snapshot), pinned at the places its search\nlog lists (file cluster -> disk cluster found); it must give the same number of clusters in use and of duplicates as\nthe log, and every video frame header must check out again in the written file, else the file is left as .partial and\nthe log says why.  Content of the clusters in use is written as it is on the disk now (not zeroed): those frames may\nshow damage.  Frames whose header checked out but whose body lies in clusters that nothing pins (just before a place\nthe search had to look for) are listed as \"suspect\", as tail_partial.py does."
+  },
+  {
+   "file": "photo_tail.py",
+   "group": "cut",
+   "title": "补全照片（紧跟着）",
+   "what": "截断的 JPEG、索尼 ARW、尼康 NEF、佳能 CR3：缺的部分紧跟在后面时补全",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "photo_tail.py DEVICE DUALWALK_DIR COPY_MANIFEST MIRROR_ROOT OUT_DIR PATH..."
+   ],
+   "doc": "photo_tail.py - try to complete cut-off photos (JPEG, Sony ARW, Nikon NEF, Canon CR3) whose missing part follows right\nbehind the surviving part on the disk.  Read-only on the device and on the mirror; writes candidates only into OUT_DIR.\n\n  photo_tail.py DEVICE DUALWALK_DIR COPY_MANIFEST MIRROR_ROOT OUT_DIR PATH...\n\nFor each photo: the surviving part (mirror) + the clusters right after its last cluster on the disk, as many as the\nfile needs.  The size the file needs comes from its own structure (TIFF: the end of the furthest strip / tile /\npreview; CR3: the end of the mdat box; JPEG: the end-of-image marker of the main image).  Checks, where the format\nallows: JPEG restart markers in sequence through the whole image and the exact count; Sony compressed raw: every\n16-byte block well-formed; CR3: every sample of the index inside the file, the embedded JPEG previews checked like\nJPEG.  A photo whose raw data cannot be checked this way has to be looked at (decode it and look)."
+  },
+  {
+   "file": "photo_heads.py",
+   "group": "cut",
+   "title": "补全照片（在别处）",
+   "what": "截断照片缺的部分不在后面时，按内容找回来",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "photo_heads.py DEVICE DUALWALK_DIR COPY_MANIFEST MIRROR_ROOT OUT_DIR PATH..."
+   ],
+   "doc": "photo_heads.py - find the rest of a cut-off photo when it does not lie right behind the surviving part.  After the cut,\nthe rest of an exFAT file is the head of an old free chain (its FAT links survive).  Reads the first 64 KB of every\nold free chain head once, keeps the heads whose data continues the photo's own data exactly, then checks the whole\nrest of the photo along that chain.  Read-only on the device and the mirror; writes only into OUT_DIR.\n\n  photo_heads.py DEVICE DUALWALK_DIR COPY_MANIFEST MIRROR_ROOT OUT_DIR PATH...\n\nContinuation tests at the head:\n  JPEG inside a header segment: the next marker exactly where the segment says it ends, and every marker after it\n  JPEG inside the image data: every 0xFF byte followed by 0x00 or by the restart marker that comes next in sequence\n  Sony compressed raw: every 16-byte block well-formed, and the pixel rows go on smoothly from the rows above the cut\nWhole-file check along the chain: JPEG walked from start to end-of-image with every restart marker in sequence and the\nexact number of them, then decoded; raw: every block well-formed to the end of the strip.  Each file found is written\nas OUT_DIR/<folder>/<name>.foundN.<ext>, with a JSON line per photo on stdout."
+  },
+  {
+   "file": "moov_match.py",
+   "group": "cut",
+   "title": "找视频丢掉的索引",
+   "what": "索引在文件末尾的截断视频：在盘上找它丢掉的索引（moov）",
+   "safety": "read",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "moov_match.py DEVICE DUALWALK_DIR CUT_CHECK.tsv CARVE_MOOV.tsv COPY_MANIFEST MIRROR_ROOT PATHS.txt OUT.tsv LOG.jsonl"
+   ],
+   "doc": "moov_match.py - for cut MP4/MOV files whose index (moov) was at the END of the file (so the surviving part has none),\nfind that index among the orphan moov boxes the carver found in free space, and prove it belongs to the file.\nRead-only everywhere (the source device is only read); writes only its report.\n\n  moov_match.py DEVICE DUALWALK_DIR CUT_CHECK.tsv CARVE_MOOV.tsv COPY_MANIFEST MIRROR_ROOT PATHS.txt OUT.tsv LOG.jsonl\n\nA candidate MATCHES only if\n  * it sits at the in-cluster offset where the file's mdat ends (files start on a cluster boundary),\n  * it parses as a moov whose samples end exactly where the file's mdat ends, and start right after the mdat header,\n  * every video frame it places inside the surviving part checks out there (H.264/HEVC: NAL units chaining exactly\n    to the frame end with valid headers; ProRes: size + 'icpf'; R3D NE: 'NRAW' box of exactly the frame size).\nThen two looks at where the missing middle may lie:\n  back_good_from      if the file lay contiguous on the disk just before its moov: from which file offset on do all\n                      tested frames check out there (binary search, then 64 random frames and 20 at the border)\n  forward_good_until  going forward from the cut, passing over other files' clusters: how far the frames check out\n  chain_back_*        following the old FAT links backward from the moov's cluster (chkdsk freed the chain without\n                      always zeroing it): where the walk stops, whether it joins the surviving part, and how many of\n                      up to 300 frames in the part it covers check out there"
+  },
+  {
+   "file": "gap_fill.py",
+   "group": "cut",
+   "title": "用找到的索引补全",
+   "what": "用找到的末尾索引补全截断视频，中间缺的用盘上的数据填",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "gap_fill.py DEVICE DUALWALK_DIR MOOV_MATCH.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT REVIEW_ROOT LOG.jsonl"
+   ],
+   "doc": "gap_fill.py - complete cut MP4/MOV files whose index (moov) was at the END, with the orphan moov that moov_match.py\nproved to belong to the file.  Read-only on the source device; writes only with --apply.\n\n  gap_fill.py DEVICE DUALWALK_DIR MOOV_MATCH.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT REVIEW_ROOT LOG.jsonl\n              [--apply] [--only PATH] [--window 8192] [--max-head-scans 12] [--max-lost 64] [--reserve-gb 150]\n\nThe end of the file is anchored at the moov's cluster M (= file cluster Jm, where the mdat ends).  Its last part is\nplaced by whichever of these reaches further back, every tested frame checking out there:\n  chain   the old FAT links followed backward from M (a link used only when exactly one free cluster points to it)\n  contig  the clusters right before M, one after the other\nThe part between the cut and that tail is placed cluster by cluster going forward from the cut: the next cluster on the\ndisk, passing over clusters in use or carrying another chain's link, following the previous cluster's own old link\nwhere it has one.  Every video frame from the one across the cut to the last is checked whole where the placement puts\nit (H.264/HEVC: NAL units chaining exactly to the frame end with valid headers; ProRes: every slice header; R3D NE:\n'NRAW' box of exactly the frame size).  When a frame fails, the cluster where it fails is searched for among free\nclusters: first the one that would continue the tail backward, then +-window around the previous cluster, then the\nwindow before the tail; a candidate must make this frame and the next two check out.  When nothing near fits, the\ncluster is looked for among the heads of all old free chains (after a broken link the rest of the file is often its own\nold chain); when the failed header runs on into the next cluster, that one is searched too.  When nothing anywhere fits\n(the place was reused by a later file), the cluster is given up: written as zeros, every frame with bytes in it listed\nas damaged with its play time (at most --max-lost per file, at most --max-lost-in-a-row in a row, default 3).\nPROVEN files go to OUT_ROOT; files with lost clusters, or with clusters no check could pin (between the last checked\npoint and a jump), go to REVIEW_ROOT (never merged automatically).\nWritten: surviving part (mirror) + placed clusters + the moov as read."
+  },
+  {
+   "file": "end_complete.py",
+   "group": "cut",
+   "title": "用找到的索引补全（整段）",
+   "what": "用找到的末尾索引补全截断视频",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "end_complete.py DEVICE DUALWALK_DIR MOOV_MATCH.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT LOG.jsonl"
+   ],
+   "doc": "end_complete.py - complete cut MP4/MOV files whose index (moov) was at the END, using the orphan moov that\nmoov_match.py proved to belong to the file, and the old FAT chain followed backward from that moov.\nRead-only on the source device; writes only with --apply, to OUT_ROOT/<mirror path>.\n\n  end_complete.py DEVICE DUALWALK_DIR MOOV_MATCH.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT LOG.jsonl\n                  [--apply] [--only PATH] [--reserve-gb 150]\n\nFor a file:\n  * the moov's cluster M is file cluster Jm (= where the mdat ends); the old FAT links are followed backward from M,\n    one cluster at a time, using a link only when exactly ONE free cluster points to the current one; the walk must\n    reach the cut (file cluster L) - otherwise the file is left alone (CHAIN_DOES_NOT_REACH_CUT);\n  * every video frame the moov places in the missing part (and the one across the cut) is checked whole where the\n    chain puts it: H.264/HEVC frames must be NAL units chaining exactly to the frame end with valid headers; ProRes\n    frames are checked down to every slice header (slices are a few KB, so every cluster of a frame is tested);\n    R3D NE frames must be an 'NRAW' box of exactly the frame size;\n  * none of the chain's clusters may be in use now, and none may appear twice.\nOnly then (with --apply) is the file written: the surviving part from the mirror, the chain's clusters, then the moov\nbytes as read and parsed.  .partial first, renamed when complete; times copied from the mirror file."
+  },
+  {
+   "file": "find_copies.py",
+   "group": "cut",
+   "title": "找完整副本",
+   "what": "坏了的文件，在别的文件夹里找一模一样的完整副本",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "find_copies.py MIRROR_ROOT MANIFEST ZERO_TSV CUT_TSV CUT_CHECK_TSV REBUILD_LIST OUT_TSV"
+   ],
+   "doc": "find_copies.py - for every damaged file (0 bytes, or cut off), look for a complete copy of the same file somewhere else\non the drive (the mirror on Rescue is read, nothing is written there).\n\n  find_copies.py MIRROR_ROOT MANIFEST ZERO_TSV CUT_TSV CUT_CHECK_TSV REBUILD_LIST OUT_TSV\n\nEvidence used:\n  cut file    the copy is longer and has the same bytes as the surviving part (first, middle and last 64 KiB compared);\n              it counts as complete when it is not itself on a damaged list and, for MP4/MOV, has its index (moov)\n  0-byte file the copy has the same name and the same modification time (to the second) and is not itself damaged;\n              same name only is listed with lower confidence for DJI_<date><time> names, which are unique per camera"
+  },
+  {
+   "file": "check_copies.py",
+   "group": "cut",
+   "title": "副本从头播到尾",
+   "what": "把找到的副本用 ffmpeg 从头解码到尾，确认是好的",
+   "safety": "read",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "check_copies.py MIRROR_ROOT COPIES_TSV LOG"
+   ],
+   "doc": "check_copies.py - play every complete copy found by find_copies.py from start to end (ffmpeg decodes picture and\nsound, every decoding error is counted).  Photos (CR3) only get a structure check.  Nothing is written to the mirror.\n\n  check_copies.py MIRROR_ROOT COPIES_TSV LOG\n\nOne JSON line per copy in LOG; copies already in LOG are skipped (the command can be run again).\nCopies standing in for damaged DJI/iPhone videos are checked first."
+  },
+  {
+   "file": "use_copies.py",
+   "group": "cut",
+   "title": "用副本替换",
+   "what": "用完整副本替换坏了的文件（换下来的另存）",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "use_copies.py COPIES_ELSEWHERE.tsv COPY_MANIFEST MIRROR_ROOT RESTORED_ROOT LOG.tsv [--apply]"
+   ],
+   "doc": "use_copies.py - for damaged files (0 bytes or cut) that have a complete copy in another folder of the mirror, put a\nCOPY of that complete file into RESTORED_ROOT/<damaged path>, so the merge can put it in place like any restored file.\nThe complete copy itself is only read.  Nothing is written to the source volume.\n\n  use_copies.py COPIES_ELSEWHERE.tsv COPY_MANIFEST MIRROR_ROOT RESTORED_ROOT LOG.tsv [--apply]\n\nRows of COPIES_ELSEWHERE.tsv with copy_complete=yes are used.  Skipped when a restored file already exists for the\ndamaged path (then its checksum is compared with the copy's and reported).  The copy is checked: its SHA-256 while\ncopying must equal the checksum the main copy recorded for the complete file; for a cut file, the cut part in the\nmirror must be exactly the beginning of the copy."
+  },
+  {
+   "file": "copy_back.py",
+   "group": "cut",
+   "title": "放回完整版",
+   "what": "把截断文件的完整版放回原文件夹（换下来的另存）",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "copy_back.py SRC REL [--apply] [--active SECS] [--pause SECS] [--margin GB] [--mirror DIR] [--work DIR]"
+   ],
+   "doc": "copy_back.py - put a complete copy of a file that is cut short in the Rescue mirror back into its own folder.\nWithout --apply it only checks.  The cut-short file is moved to replaced_originals, never deleted.\n\n  copy_back.py SRC REL [--apply] [--active SECS] [--pause SECS] [--margin GB] [--mirror DIR] [--work DIR]\n\n  SRC   the complete file (e.g. on a third disk)\n  REL   its path inside the mirror (relative to --mirror, default $RESCUE_DEST)\n\nChecks first: SRC is bigger than the mirror's file, and the mirror's file is exactly SRC's beginning (both read\nwhole and hashed); replaced_originals/REL is free; the mirror disk has room for SRC + 20 GB.\nCopy: SRC is read in 16 MiB pieces (F_NOCACHE) and hashed (BLAKE2b-256) while it is written to a hidden\n\".NAME.copying\" next to the target; reading pauses PAUSE seconds after every ACTIVE seconds (default 5 / 2), because\nSRC may sit on an exFAT disk run by macOS' user-space driver, which otherwise starves Finder.  Then the new file is\nread back from the mirror and its hash must equal SRC's.  The new file gets the old file's modification time; the old\nfile goes to replaced_originals/REL and the new one takes its name.  Logged in logs/merge/merge_log.tsv (REPLACE_CUT)\nand logs/merge/README_moves.txt; the result in logs/copy_back/<name>.json."
+  },
+  {
+   "file": "mp4lib.py",
+   "group": "video",
+   "title": "读 MP4/MOV 结构",
+   "what": "读 MP4 / QuickTime 文件结构的小部件",
+   "safety": "lib",
+   "needs": [],
+   "usage": [
+    "mp4lib.py FILE [N]    print the top-level boxes, every track and the first N chunks in file order"
+   ],
+   "doc": "mp4lib.py - small read-only reader for MP4 / QuickTime files, shared by rebuild_index.py and used for analysis.\n\n  mp4lib.py FILE [N]    print the top-level boxes, every track and the first N chunks in file order"
+  },
+  {
+   "file": "rebuild_index.py",
+   "group": "video",
+   "title": "重建索引（DJI / iPhone）",
+   "what": "截断或没有开头的 DJI、iPhone ProRes 视频：照一段好视频重建索引",
+   "safety": "new",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "rebuild_index.py [--piece] [--start N] [--time UNIX] [--check] REF BROKEN OUT"
+   ],
+   "doc": "rebuild_index.py - make a cut-off or headless DJI (Osmo Pocket 3 style) or ProRes (iPhone / recorder style) MP4-MOV\nplayable again by rebuilding its index (the 'moov' box) from the data itself.  An intact clip from the same camera\nwith the same settings serves as the template (track list, codec configuration, audio format).\n\nWhy: a camera writes the index at the END of the file.  When the end is lost, players refuse the file although the\npicture and sound data are still there.  untrunc (github.com/anthwlock/untrunc) repairs Sony and Atomos Ninja files,\nbut not these two layouts:\n  groups   (DJI)     every frame is preceded by one record of each private per-frame track (djmd, dbgi: protobuf,\n                     their length is written in them); the HEVC/H.264 frame is a run of length-prefixed NAL units;\n                     AAC audio lies between a frame and the next group and is split into AAC frames by tools/aacsplit\n  aligned  (ProRes)  every chunk starts on an aligned offset (16 KiB); a ProRes frame carries its own size ('icpf');\n                     a PCM chunk is the data up to the zero padding, in multiples of the recorder's audio block\nRead-only on REF and BROKEN; writes only OUT (a new file).\n\n  rebuild_index.py [--piece] [--start N] [--time UNIX] [--check] REF BROKEN OUT\n     --piece   BROKEN is a piece from the middle of a recording (no file start); the result starts at the first\n               keyframe that lies completely inside the piece, sound is shifted to stay in sync with the picture\n     --start   byte offset in BROKEN where the data to use begins (pieces only; default 0)\n     --time    creation time to write, Unix seconds (default: modification time of BROKEN for a file start,\n               0 = unknown for a piece)\n     --check   decode the result with ffmpeg and count decoding errors\n     --sound-offset-ms X   (ProRes) the sound starts X ms before the picture; used only when the file holds no\n               crash-recovery index of its own.  The recorder starts the sound 40-90 ms before the picture and\n               notes the exact value only in its indexes; without one, the typical value of the camera is best.\n  iPhone-style recorders write a crash-recovery index ('hoov') and movie fragments between the chunks a few seconds\n  into the recording.  When the file start holds one, it is used as the template instead of the reference: its\n  track descriptions, recording date, place and the start of sound and picture belong to the file itself.\n  Prints one JSON line with the result."
+  },
+  {
+   "file": "apply_rebuild.py",
+   "group": "video",
+   "title": "批量重建索引",
+   "what": "批量用重建索引把截断视频的开头部分修成能播",
+   "safety": "new",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "apply_rebuild.py [--manifest COPY_MANIFEST] [--copies COPIES_TSV] MIRROR_ROOT LIST OUT_ROOT LOG"
+   ],
+   "doc": "apply_rebuild.py - make the surviving start of cut-off DJI and iPhone videos playable with rebuild_index.py.\n\nFor every file in LIST (paths relative to the mirror root) a reference is chosen automatically: an intact clip\n(index present) of the same camera with the same settings, from the same folder if possible:\n  DJI     the stream description in the first djmd record (resolution, frame rate, bit depth) must be identical\n  ProRes  the ProRes frame header (size, header length) must be identical; the frame rate is read from the data\nThe mirror is only read.  Results go to OUT_ROOT/<same relative path> (new files), one JSON line per file in LOG;\nfiles that already have a result are skipped (the command can be run again).\n\n  apply_rebuild.py [--manifest COPY_MANIFEST] [--copies COPIES_TSV] MIRROR_ROOT LIST OUT_ROOT LOG\n\n--manifest  when the folder and its neighbours hold no usable reference, search the whole drive (copy manifest)\n--copies    output of find_copies.py: a file that has a complete copy elsewhere is not rebuilt, the copy is noted"
+  },
+  {
+   "file": "trim_index.py",
+   "group": "video",
+   "title": "修好开头那段",
+   "what": "索引在开头的截断视频：把现存部分修成能播的文件",
+   "safety": "new",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "trim_index.py MIRROR_ROOT OUT_ROOT LOG [--no-check] RELATIVE_PATH..."
+   ],
+   "doc": "trim_index.py - make the surviving beginning of a cut-off MP4/MOV whose index (moov) is at the START playable on its\nown, exactly.  The index is rewritten in place so that every track ends with its last sample (frame, sound block,\ntimecode) that lies completely inside the surviving part, and no track runs longer than the picture; the bytes this\nfrees become a 'free' box right after the index; the media-data box is resized to what survives.  Every byte of\npicture and sound stays exactly where it was, all other boxes (camera metadata, RED/Fuji/Sony notes) are kept as they\nare.  Read-only on the input; writes only OUT_ROOT/<relative path> (via .partial) and one JSON line per file to LOG.\n\n  trim_index.py MIRROR_ROOT OUT_ROOT LOG [--no-check] RELATIVE_PATH...\n\nThe result is decoded whole with ffmpeg (unless --no-check or the codec is one ffmpeg cannot decode, e.g. RED NR3D);\na file with decoding errors stays as .partial and is reported."
+  },
+  {
+   "file": "trim_playable.py",
+   "group": "video",
+   "title": "修好开头那段（另一版）",
+   "what": "同上，另一种做法",
+   "safety": "new",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "trim_playable.py MIRROR_ROOT OUT_ROOT LOG RELATIVE_PATH..."
+   ],
+   "doc": "trim_playable.py - make the surviving beginning of a cut-off MP4/MOV whose index (moov) is at the START playable on\nits own: the frames that lie completely inside the surviving part are re-wrapped (no re-encoding) into a new file\nwith an index that ends there, then the new file is decoded whole to count errors.\nRead-only on the input; writes only OUT_ROOT/<relative path> and one JSON line per file to LOG.\n\n  trim_playable.py MIRROR_ROOT OUT_ROOT LOG RELATIVE_PATH..."
+  },
+  {
+   "file": "trim_at.py",
+   "group": "video",
+   "title": "只要前面一段",
+   "what": "从指定位置截断，把前面一段修成能播",
+   "safety": "new",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "trim_at.py SRC DST CUT LOG"
+   ],
+   "doc": "trim_at.py - make a playable file from the first CUT bytes of an MP4/MOV whose index is at the start (via\ntrim_index.trim with size=CUT), then decode it whole with ffmpeg.  Read-only on SRC; writes DST (via DST.partial)\nand one JSON line to LOG.  Used where a longer version has decoding errors near its end: CUT is the offset of the\nkey frame that starts the first damaged group of pictures, so everything kept decodes cleanly.\n\n  trim_at.py SRC DST CUT LOG"
+  },
+  {
+   "file": "atomos_rebuild.py",
+   "group": "video",
+   "title": "重建索引（Atomos Ninja）",
+   "what": "Atomos 录的截断视频（HEVC 画面 + PCM 声音）：重建索引",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "atomos_rebuild.py REFERENCE BROKEN OUT [--selftest-bytes N] [--dry] [--allow N]"
+   ],
+   "doc": "atomos_rebuild.py - give a cut Atomos Ninja recording (HEVC picture + PCM sound) a new index (moov), so the part that\nis there plays.  Reads the broken file and a healthy reference recording from the same recorder; writes OUT only.\n\n  atomos_rebuild.py REFERENCE BROKEN OUT [--selftest-bytes N] [--dry] [--allow N]\n\nThe recorder writes picture and sound in turns, every chunk on a 512-byte boundary:\n  [ftyp][mdat header][timecode sample at 48][zeros to 512][12 HEVC frames][zeros to 512][24024 sound frames, filler\n  to 512][12 HEVC frames] ...\nEach HEVC frame is a run of length-prefixed NAL units: a key frame starts with VPS/SPS/PPS, every frame with a slice\nwhose first_slice_segment_in_pic_flag is set.  The tool\n  1. learns the layout from the reference (frames per chunk, sound frames per chunk and their size, NAL types,\n     slices per frame) and checks that the reference's own index follows it from start to end;\n  2. self-test: scans the reference's first N bytes (default: as many as the broken file has) the same way and must\n     find exactly the frames (place, size, key frame) and sound chunks its index lists there;\n  3. scans the broken file.  Every place where the layout breaks is listed; with more than --allow (default 0) such\n     places nothing is written;\n  4. writes BROKEN's bytes unchanged (only the mdat size is set to the bytes that are there), then a new moov made\n     from the reference's (same tracks and codec settings; the reference's own notes (udta/meta) are left out).\n     Frames and sound cut off by the end of the file are left out of the index.\nPrints one JSON line."
+  },
+  {
+   "file": "avc_rebuild.py",
+   "group": "video",
+   "title": "重建索引（H.264 + 时间码）",
+   "what": "H.264 画面 + PCM 声音 + 时间码的截断 QuickTime：重建索引",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "avc_rebuild.py REFERENCE BROKEN OUT [--dry] [--allow N]"
+   ],
+   "doc": "avc_rebuild.py - give a cut QuickTime movie with H.264 picture (with B-frames), PCM sound and a timecode track a new\nindex (moov), so the part that is there plays.  For movies written by Apple's exporter (AVFoundation/VideoToolbox):\nchunks are written back to back, the timecode sample first, then sound and picture in turns.  Reads the broken file\nand a healthy reference movie from the same exporter settings; writes OUT only.\n\n  avc_rebuild.py REFERENCE BROKEN OUT [--dry] [--allow N]\n\n  1. learns from the reference: the SPS (from avcC), frames per picture chunk, sound frames per chunk and their size;\n  2. self-test: scans the reference's own data the same way (as many bytes as the broken file has) and must find\n     exactly the frames (place, size, key frame), the display order (ctts) and the sound chunks its index lists;\n  3. scans the broken file.  A frame is one slice NAL unit (SEI units in front belong to it); the display order of\n     every frame comes from its pic_order_cnt in the slice header.  At the end only frames whose display order has no\n     hole are kept (a B-frame whose neighbours are cut off is left out), and only whole sound chunks;\n  4. writes BROKEN's bytes unchanged (only the mdat size is set to the bytes that are there) and a new moov made from\n     the reference's (its own notes (udta/meta) left out).\nPrints one JSON line."
+  },
+  {
+   "file": "freeze_frames.py",
+   "group": "video",
+   "title": "坏帧换成定格",
+   "what": "坏掉的画面帧换成上一帧的定格，做成能顺畅播放的副本",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "freeze_frames.py SRC OUT (--gap-log GAP_FILL.jsonl --rel REL | --lost-clusters 1,2,3) [--cluster-size 262144]"
+   ],
+   "doc": "freeze_frames.py - make a copy of a QuickTime/MP4 file in which every damaged picture frame shows the last good\nframe before it (a freeze), instead of broken picture.\n\nThe damaged bytes are known by file cluster: clusters whose data was lost (their place on the disk was reused) and\nthat gap_fill.py wrote as zeros.  Only the moov changes: the picture track gets one sample per chunk, and each\ndamaged sample points at the bytes of the last good frame before it.  The media data is copied unchanged, so the\nsound in a lost cluster stays zeros (silence).  Needs an all-intra picture track (every frame a sync sample), so a\nframe shown twice does not change any other frame.  Never writes to SRC.\n\n  freeze_frames.py SRC OUT (--gap-log GAP_FILL.jsonl --rel REL | --lost-clusters 1,2,3) [--cluster-size 262144]\n                   [--expect N] [--log LOG.jsonl] [--apply]\n\nWithout --apply only the plan is printed (which frames, from which good frame).  With --apply OUT is written\n(refused if it exists) and one JSON line is appended to LOG."
+  },
+  {
+   "file": "csrc/aacsplit.c",
+   "group": "video",
+   "title": "AAC 声音分帧",
+   "what": "找出原始 AAC 声音里每一帧的边界，给重建索引用（C 程序，要用 ffmpeg 的库编译）",
+   "safety": "read",
+   "needs": [
+    "cc"
+   ],
+   "usage": [
+    "aacsplit ASC_HEX FILE      stdin: lines \"offset length\""
+   ],
+   "doc": "aacsplit - find the frame boundaries inside chunks of raw AAC audio (as stored in MP4/MOV) with libavcodec's\nAAC decoder.  A raw AAC frame carries no length; it ends with its END element.  The shortest prefix of the data\nthat decodes without error is therefore exactly one frame (shorter prefixes run out of bits before END).\nRead-only.\n  aacsplit ASC_HEX FILE      stdin: lines \"offset length\"\n  stdout per line: \"offset OK n size1 size2 ...\"  or  \"offset ERR bytes_done n size1 ...\""
+  },
+  {
+   "file": "r3d_finish.py",
+   "group": "video",
+   "title": "RED 片段重新能打开",
+   "what": "坏掉的 RED 片段（.R3D）整理成能打开的",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "r3d_finish.py MIRROR_ROOT OUT_ROOT LOG.jsonl JOB [JOB ...] [--apply]"
+   ],
+   "doc": "r3d_finish.py - make a broken classic RED segment (.R3D, 'RED2') open again.  Never touches the source volume: it reads\nthe surviving part (the mirror file, or a free-space piece) and writes a NEW file under OUT_ROOT.\n\n  r3d_finish.py MIRROR_ROOT OUT_ROOT LOG.jsonl JOB [JOB ...] [--apply]\n  JOB = RELPATH            the surviving part is MIRROR_ROOT/RELPATH itself (a cut file)\n      | RELPATH::PIECE     the surviving part is the file PIECE (e.g. a free-space piece for a 0-byte mirror file)\n      | RELPATH::PIECE::MTIME   (12-07) the same when the mirror has no entry at all for RELPATH (a deleted segment):\n                         the new file gets MTIME (unix seconds, from the deleted directory entry) as its access/modify time\n      | RELPATH::PIECE::MTIME::LIMIT   (12-07, PIECE and MTIME may be empty) use only the first LIMIT bytes of the\n                         surviving part: for a segment whose later clusters hold other data (a record that reaches past\n                         LIMIT is treated as lost)\n\nA segment is a chain of records on 4096-byte boundaries: [length][type][the clip's signature, bytes 8..64]...\n  RDI = one video frame: u64 time in microseconds at 64, frame number at 76, per-frame metadata (TLVs) from 96 with the\n        length at 94 - only the timecodes (keys 10ad, 10ae) and the sensor values (4057) change from frame to frame\n  RDA = audio: block number at 76, samples at 96, 24-bit PCM from 128 (zeros = silence)\n  RDX 1 / 2 = metadata records\nthen the index records RII / RIA / RIX 1 / RIX 2 (offset/4096 and length of every record of the type) and the end\nrecord REOF (more segments follow) / REOC (last segment of the clip) / REOB (only segment).  The end record holds the\nfile size, then per type: index position, the largest record so far in the clip, the count in this segment and the last\nnumber (frame number, audio block number, metadata records so far; audio also the samples in this segment and in the\nclip so far); then the clip metadata of the header (without the keys the camera leaves out there) with the last\nframe's sensor values and the timecode after the last frame.\n\nWhat is done per job:\n  * every complete record of the surviving part is kept byte for byte at the same position; the frame numbers and\n    audio block numbers must run on from the previous segment without a gap;\n  * \"fill\" - when the next segment of the clip is intact: the lost frames, audio blocks and metadata records are\n    replaced so that this segment ends exactly where the next one starts: video = copies of the last surviving frame\n    (frame number, time and timecode counted on), audio = silence, metadata = copies.  The clip keeps its length,\n    timecode and sound sync; the lost seconds show as a still frame without sound;\n  * \"close\" - when there is no intact next segment: the segment ends after the last surviving record and is marked as\n    the end of the clip (REOC, or REOB when it is segment 1);\n  * fresh index records and a fresh end record.\nSelf-test first, per job: the same code rebuilds the index and end records of an intact segment (same clip, or the same\ncard for a one-segment clip) from that segment's own records and must reproduce its bytes exactly.  If not, nothing is\nwritten for the job.\n\nWithout --apply: plan and self-test only.  With --apply: written to OUT_ROOT/RELPATH (.partial first; walked again and\nchecked, then renamed), with the access/modify times of the mirror file."
+  },
+  {
+   "file": "r3d_bridge.py",
+   "group": "video",
+   "title": "RED 片子接上",
+   "what": "RED 片子中间丢了片段：补齐，让整条从头播到尾",
+   "safety": "new",
+   "needs": [],
+   "usage": [
+    "r3d_bridge.py MIRROR_ROOT OUT_ROOT LOG.jsonl CLIP_REL A N [--apply]"
+   ],
+   "doc": "r3d_bridge.py - bridge lost segments inside a classic RED clip ('RED2' .R3D), so the clip plays from its first\nsegment to its last one again.  Never touches the source volume: reads the mirror, writes NEW files under OUT_ROOT.\n\n  r3d_bridge.py MIRROR_ROOT OUT_ROOT LOG.jsonl CLIP_REL A N [--apply]\n\nCLIP_REL/NAME_A.R3D is a cut segment (its surviving part is the mirror file), NAME_(A+1) .. NAME_(N-1) are 0-byte\nplaceholders (their data is not on the disk), NAME_N is intact.  Like r3d_finish.py \"fill\", over several segments:\n  * segment A keeps every complete record of its surviving part byte for byte; the rest of it is filled;\n  * segments A+1 .. N-1 are made new: the header of A with the segment's own file name (key 1056), the timecodes of\n    its first frame (10ad, 10ae) and the sensor values of the still frame (4057) - the only header items that differ\n    between the segments of a clip;\n  * every frame between the last surviving frame and N's first frame is a copy of the last surviving frame with the\n    frame number, time, timecodes and segment name counted on; sound = silence; metadata records = copies.  Frames,\n    audio blocks and metadata records are spread over A .. N-1 as evenly as possible;\n  * index and end records (REOF) by r3d_finish.py's code.\nSelf-tests first, nothing is written if one fails:\n  (1) r3d_finish.py's rebuild of an intact segment's index and end records;\n  (2) the header of an intact segment k+1, made from the header of k and k+1's first frame, equals the real one (two\n      pairs of the clip);\n  (3) the first frame of an intact segment k+1, made from the last frame of k, equals the real one in every byte before\n      the picture except the sensor values (two pairs).\nThe frame times of the filled frames are spread evenly between the last surviving frame and N's first frame, and the\ntimecodes counted on from the last surviving frame must arrive exactly at N's first frame.\nWith --apply: written to OUT_ROOT/CLIP_REL/ (.partial first, walked again and checked, then renamed); one JSON line\nper written segment in LOG (rel, src, kept_end, kept_prefix_sha256, out, out_bytes) for place_finished_r3d.py."
+  },
+  {
+   "file": "r3d_stitch.py",
+   "group": "video",
+   "title": "补全 RED 片段",
+   "what": "从原始盘补全截断的 RED 片段",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "r3d_stitch.py DEVICE DUALWALK_DIR CUT_CANDIDATES CUT_CHECK COPY_MANIFEST MIRROR_ROOT OUT_ROOT LOG.jsonl"
+   ],
+   "doc": "r3d_stitch.py - complete cut RED clip segments (.R3D, 'RED2' format) from the raw source disk.  Read-only on the source.\n\n  r3d_stitch.py DEVICE DUALWALK_DIR CUT_CANDIDATES CUT_CHECK COPY_MANIFEST MIRROR_ROOT OUT_ROOT LOG.jsonl\n                [--only RELPATH ...] [--apply] [--reserve-gb 150]\n\nAn R3D segment is a chain of records, each starting on a 4096-byte boundary:  [length][type][the clip's 40-byte\nsignature]...  RDI = one video frame (with its frame number), RDA = audio, RDX 1/2 = metadata; at the end come the index\nrecords RII / RIA / RIX 1/2 (offset/4096 and length of every RDI / RDA / RDX 1/2 record) and REOF.\n\nThe surviving part of a cut segment is in the mirror.  For the rest, the clusters on the disk behind the last surviving\ncluster are tried in two ways: \"contiguous\" (cluster after cluster) and \"chain\" (the old allocation-table link where one\nexists, else the next cluster).  A way is ACCEPTED only if, record by record, every record header is where the one before\nit ends, carries the clip's signature, video frame numbers run on without a gap, the padding between records is zero,\nthe segment closes with REOF (or REOC / REOB at the end of a clip), and the index records list exactly the offsets and lengths of every record that was walked.\nWhen the next segment of the clip exists, its first frame number must follow this segment's last frame.  Clusters that\nare in use by another file now are reported (and the file is then not written).\n\nWith --apply an accepted segment is written to OUT_ROOT/<mirror path> (.partial first, renamed when complete): the\nsurviving part from the mirror, the rest from the disk.  Times are copied from the cut file.\nOptional CUT_CANDIDATES columns (12-06): mirror_file = read the surviving part from this file instead (e.g. a partial\npiece found in the free space for a 0-byte file), mtime / btime = times to give the written file.  The next segment\nis always looked for next to MIRROR_ROOT/<mirror path>."
+  },
+  {
+   "file": "r3d_verify.py",
+   "group": "video",
+   "title": "逐帧检查 RED",
+   "what": "逐帧检查 RED 片子（.R3D 各段）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "r3d_verify.py OUT.jsonl CLIP_FOLDER.RDC ..."
+   ],
+   "doc": "r3d_verify.py - check RED clips ('RED2' .R3D segments, classic RED cameras) frame by frame.  Read-only.\n\n  r3d_verify.py OUT.jsonl CLIP_FOLDER.RDC ...\n\nA clip is a folder of segments NAME_001.R3D, NAME_002.R3D, ...  Each segment is a chain of records on 4096-byte\nboundaries: [length][type][the clip's 40-byte signature]...  RDI = a video frame (its frame number at byte 76), RDA =\naudio, RDX = metadata, then the index records RII / RIA / RIX (offset/4096 and length of every RDI / RDA / RDX record)\nand the end record: REOF (end of a segment), REOC (end of the clip), REOB (end of a one-segment clip).\n\nPer segment, walked from the start: every record header where the one before it ends, a known type, a sane length,\nthe clip's signature, frame numbers without a gap, zero padding, the end record, and index records that list exactly\nthe records walked.  Per clip: no segment number missing, each segment's first frame follows the last frame of the one\nbefore, and the last segment closes the clip (REOC / REOB).\nVerdict per clip: COMPLETE, DAMAGED (a segment stops early: where, in frames and seconds) or INCOMPLETE (a segment is\nmissing).  One JSON line per clip in OUT.jsonl."
+  },
+  {
+   "file": "r3dne_complete.py",
+   "group": "video",
+   "title": "补全 R3D NE（尼康）",
+   "what": "补全截断的 RED R3D NE 片子（尼康机身）",
+   "safety": "new",
+   "needs": [
+    "raw"
+   ],
+   "usage": [
+    "r3dne_complete.py DEVICE DUALWALK_DIR TARGETS.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT REVIEW_ROOT PLAYABLE_ROOT"
+   ],
+   "doc": "r3dne_complete.py - complete a cut RED R3D NE clip (Nikon: an NR3D video track in ISO-BMFF, every frame the same size)\nwhose index survived, from the source disk, checking every frame for its structure AND for being a frame of THIS clip.\n\n  r3dne_complete.py DEVICE DUALWALK_DIR TARGETS.tsv COPY_MANIFEST MIRROR_ROOT OUT_ROOT REVIEW_ROOT PLAYABLE_ROOT\n                    SUPERSEDED_ROOT LOG.jsonl PATH... [--window 8192] [--reserve-gb 150]\n\nWhy a tool of its own: clips recorded with the same settings have the same layout, so at the same place in its file a\nframe of another clip passes the frame-header check of tail_search.py (and its slice headers too).  What tells clips\napart is the frame counter in each frame header (byte 770 of NRFH: hi | (u XOR mask), u = (frame + u0) mod 63), which\nruns evenly within a clip; hi (the top two bits, 0x40 or 0x80), mask and u0 are learnt from the surviving part.\n\nEvery frame reaching into the missing part must show: its header (an NRAW box of the frame size, NRFM, NRFH), the\ncounter of THIS clip, every slice header (JPEG XS SLH FF20 0004 + slice number) at the places the frames of the\nsurviving part have them, and the end mark FF11.  Placement rules as in tail_search.py (the next cluster, passing over\nclusters in use or carrying an old link; the old link of a free cluster is followed).  Where a frame fails, its first\nfailing mark names the first wrong cluster X; free clusters after (then before) the cluster placed before X are\nsearched for the one that makes this frame and the next two pass (if no free one does, clusters in use are tried and\nmarked).  A run of clusters lying straight one after the other on the disk is \"confirmed\" when a frame header with\nthis clip's counter lies in it; frames in runs without one are listed as \"suspect\" (slice places checked, the clip not).\n\nThe file is written while walking (sha256 kept) to REVIEW_ROOT/<mirror path>.partial, only up to where nothing can\nchange any more.  At the end:\n  * every frame found: no cluster in use and no suspect frame -> OUT_ROOT/<mirror path>, else REVIEW_ROOT/<mirror path>;\n  * stopped at frame k: the part before frame k gets a shortened index in place (trim_index.trim, header only) and goes\n    to PLAYABLE_ROOT/<mirror path> (an earlier file there is first moved to SUPERSEDED_ROOT, never deleted).\nRead-only on the source and on the mirror.  One JSON line per file to LOG."
+  },
+  {
+   "file": "r3dne_verify.py",
+   "group": "video",
+   "title": "检查 R3D NE",
+   "what": "检查 R3D NE 文件里的帧是不是同一条片子的",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "r3dne_verify.py OUT.jsonl FILE... [--full]"
+   ],
+   "doc": "r3dne_verify.py - check that a RED R3D NE file (Nikon; an NR3D video track in ISO-BMFF) holds the frames of ONE clip,\nin order.  Read-only.\n\n  r3dne_verify.py OUT.jsonl FILE... [--full]\n\nPer frame: the frame header (an NRAW box of exactly the frame size with NRFM and NRFH) and the frame counter (byte 770\nof NRFH: hi | (u XOR mask) with u = (frame + u0) mod 63; hi (top two bits: 0x40, or 0x80 in some clips), mask\nand u0 belong to the clip and are learnt from its first 200 frames).  A frame of another clip recorded with the same settings has the same layout and passes every\nstructure check, but its counter is off by a constant d (that clip's u0 minus ours): the output lists the stretches\nof frames by d (d = 0: this clip).\n--full also checks, in every frame, each slice header (JPEG XS SLH, FF20 0004 + slice number, at the places the first\nframes show) and the end mark FF11 (reads the whole file).\nFiles without an NR3D track are reported as such and skipped."
+  },
+  {
+   "file": "place_finished_r3d.py",
+   "group": "video",
+   "title": "放回修好的 RED",
+   "what": "把修好的 RED 片段放回片子文件夹（换下来的另存）",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "place_finished_r3d.py FINISH_LOG.jsonl VERIFY_LOG.jsonl VIEW_ROOT MIRROR_ROOT BACKUP_ROOT LOG_DIR [--apply]"
+   ],
+   "doc": "place_finished_r3d.py - put the RED segments finished by r3d_finish.py into their clip folders in the MIRROR, in place\nof the cut file (or 0-byte placeholder) they were made from.  Never touches the source volume.  Nothing is deleted:\nthe old file is moved to BACKUP_ROOT/<path>.\n\n  place_finished_r3d.py FINISH_LOG.jsonl VERIFY_LOG.jsonl VIEW_ROOT MIRROR_ROOT BACKUP_ROOT LOG_DIR [--apply]\n\nFINISH_LOG: the --apply log of r3d_finish.py (rel, src, kept_end, kept_prefix_sha256, out, out_bytes per segment).\nVERIFY_LOG: r3d_verify.py run on VIEW_ROOT, where every clip is seen with its finished segments (links).\nA move is done only if:\n  - the finished file exists at the size r3d_finish.py wrote;\n  - the whole clip in VIEW_ROOT was COMPLETE in VERIFY_LOG, and its entry for this segment has that size and is ok;\n  - the file in the mirror is still what the segment was made from: either the cut file itself (src) whose first\n    kept_end bytes have the logged sha256, or a 0-byte placeholder (the segment was made from a piece found in free\n    space);\n  - the finished file's first kept_end bytes have that same sha256 (the surviving picture and sound are unchanged).\nWithout --apply only LOG_DIR/place_finished_plan.tsv is written.  With --apply every move is appended to\nLOG_DIR/merge_log.tsv as REPLACE_FINISHED (time, action, path, new bytes, old bytes, backup path)."
+  },
+  {
+   "file": "place_playable.py",
+   "group": "video",
+   "title": "放回能播的开头",
+   "what": "把修成能播的开头部分放回原文件夹，替换截断的（换下来的另存）",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "place_playable.py PLAYABLE_ROOT MIRROR_ROOT BACKUP_ROOT LOG_DIR RELPATH ... [--apply]"
+   ],
+   "doc": "place_playable.py - put a playable beginning into its own folder in the MIRROR, in place of the cut file it was made\nfrom.  Never touches the source volume.  Nothing is deleted: the cut file is moved to BACKUP_ROOT/<path>.\n\n  place_playable.py PLAYABLE_ROOT MIRROR_ROOT BACKUP_ROOT LOG_DIR RELPATH ... [--apply]\n\nA playable beginning (tail_partial.py / r3dne_complete.py, ISO-BMFF: .R3D NE, .MOV, .MP4) is the cut file's own data,\nplus what was found after it, with a new index (moov) for the frames that are there.  A move is done only if:\n  - both files start with the same ftyp box and have a moov box and an mdat box, and the mdat data starts at the same\n    offset in both (the new index was written into the room of the old one);\n  - the playable file is at least as long as the cut file, and every byte of the cut file from the start of the mdat data\n    to its end is the same in the playable file (so the playable file holds all the picture and sound the cut file has).\nWith --cut-without-moov (12-06) the cut file may lack its moov box (it was at the end of the lost part: Atomos Ninja\nand Apple-exported movies); the playable file must still have one.\nWithout --apply only LOG_DIR/place_playable_plan.tsv is written.  With --apply every move is appended to\nLOG_DIR/merge_log.tsv as REPLACE_PLAYABLE (time, action, path, new bytes, old bytes, backup path)."
+  },
+  {
+   "file": "check_media.py",
+   "group": "check",
+   "title": "文件结构检查",
+   "what": "MP4/MOV/CR3/HEIC/JPEG/XML 的结构检查；应用里的“检查文件”就是从它来的",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "check_media.py DIR..."
+   ],
+   "doc": "check_media.py DIR... - structural sanity check of ISO-BMFF files (MP4/MOV/CR3/HEIC), JPEG, XML. Reads only."
+  },
+  {
+   "file": "sample_check.py",
+   "group": "check",
+   "title": "按索引逐个样本看",
+   "what": "按视频自己的索引逐个样本看，哪些字节范围是全零或对不上",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "sample_check.py FILE [--ranges N]"
+   ],
+   "doc": "sample_check.py - look at every sample of an MP4/MOV through its own index (moov) and say which byte ranges of the\nfile do not hold what the index says (foreign data left by interleaved writes).  Reads only, front to back.\n\n  sample_check.py FILE [--ranges N]\n\nvideo (hvc1/hev1/avc1/avc3): the NAL units of each sample must run exactly to the sample end, with valid NAL headers\naudio (mp4a):                first byte of each AAC frame (histogram; frames whose element id is not SCE/CPE/LFE/fill\n                             are counted as bad)\nDJI djmd:                    the protobuf of each frame must parse and carry the clock (field 3.1.2, microseconds)\nBad samples are merged into byte ranges of the file (prints the first N ranges per track)."
+  },
+  {
+   "file": "sample_check_batch.py",
+   "group": "check",
+   "title": "批量逐个样本看",
+   "what": "对很多视频批量做上面的检查，每个文件一行结果",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "sample_check_batch.py LOG LISTFILE        (LISTFILE: one absolute path per line)"
+   ],
+   "doc": "sample_check_batch.py - run sample_check.py on many video files, one JSON line per file in LOG (files already in LOG\nare skipped, so it can be run again).  Reads only.\n\n  sample_check_batch.py LOG LISTFILE        (LISTFILE: one absolute path per line)\n\nEach line: {\"path\", \"size\", \"verdict\": \"OK\" | \"BAD\" | \"NO_INDEX\" | \"ERROR\", \"bad_samples\", \"checked_tracks\", \"report\"}\nOK = every sample of every checked track (H.264/HEVC/ProRes video, AAC audio, DJI djmd) is what the index says."
+  },
+  {
+   "file": "prores_check.py",
+   "group": "check",
+   "title": "ProRes 帧检查",
+   "what": "Apple ProRes 画面帧的结构检查，查到每个 slice",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "prores_check.py FILE [MAX_FRAMES]   check the frames of a MOV/MP4 (self-test on intact files)"
+   ],
+   "doc": "prores_check.py - structural check of a whole Apple ProRes frame, down to every slice (read-only).\nUsed by the completion tools: because slices are a few KB and spread over the whole frame, every 256 KB cluster of a\nframe holds slice headers that must be right, so a wrong cluster anywhere in a frame is caught.\n\n  prores_check.py FILE [MAX_FRAMES]   check the frames of a MOV/MP4 (self-test on intact files)\n\nframe_bad(b, size) -> None when the frame checks out, else the offset (inside the frame) of the first wrong field."
+  },
+  {
+   "file": "decode_check.py",
+   "group": "check",
+   "title": "从头播到尾",
+   "what": "用 ffmpeg 把文件从头解码到尾，数一数错误",
+   "safety": "read",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "decode_check.py LOG FILE..."
+   ],
+   "doc": "decode_check.py - play files from start to end (ffmpeg decodes every picture and sound frame) and count the errors.\nReads only.  One JSON line per file is appended to LOG; files already in LOG are skipped, so it can be run again.\n\n  decode_check.py LOG FILE..."
+  },
+  {
+   "file": "wav_check.py",
+   "group": "check",
+   "title": "录音检查",
+   "what": "检查找回的 Zoom 录音（WAV）",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "wav_check.py pair LR.wav MSRAW.wav       the processed (L/R) and the MS-RAW file of one recording: at the start of",
+    "wav_check.py joins FILE.wav CLUSTER...   a file put together from pieces: at each join (a file cluster number) the"
+   ],
+   "doc": "wav_check.py - check recovered Zoom M3 recordings (read-only).\n\n  wav_check.py pair LR.wav MSRAW.wav       the processed (L/R) and the MS-RAW file of one recording: at the start of\n                                           every 256 KB of the file, L/R must be the same fixed mix of M/S as at the\n                                           start (fitted there); prints the blocks where it is not\n  wav_check.py joins FILE.wav CLUSTER...   a file put together from pieces: at each join (a file cluster number) the\n                                           sound must run on smoothly (the jump across the join compared with the\n                                           sample-to-sample changes around it)"
+  },
+  {
+   "file": "unchecked_videos.py",
+   "group": "check",
+   "title": "还没检查过的视频",
+   "what": "列出还没做过逐帧检查的视频",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "unchecked_videos.py SAMPLE_CHECK.jsonl OUT.lst FOLDER..."
+   ],
+   "doc": "unchecked_videos.py - list the videos (.mp4 / .mov) under the given folders that have no frame-check record yet\n(same path, same size) in the sample-check log.  Files still being written end in \".partial\" and are not listed.\nRead-only; writes only OUT.  Prints how many were listed.\n\n  unchecked_videos.py SAMPLE_CHECK.jsonl OUT.lst FOLDER..."
+  },
+  {
+   "file": "mergelog.py",
+   "group": "check",
+   "title": "检查过的文件在哪",
+   "what": "一个检查过的文件，现在放在哪里",
+   "safety": "read",
+   "needs": [],
+   "usage": [],
+   "doc": "mergelog.py - where a file that was checked in restored/ is now.  Read-only.\n\nmerge_restored.py --apply moves a checked file from RR/restored/<rel> to MIRROR/<rel> (its own folder in the mirror)\nand logs every move in logs/merge/merge_log.tsv (on the user's word also from restored_review/ and named/, and\nplace_playable.py from playable_start/, logged as REPLACE_PLAYABLE).  The checks of such a file (frame checks, frame-counter checks) were\nmade for the restored/ path; a move does not change the content, so they still hold for the file in the mirror as\nlong as its size is the one that was moved.\n\n  from mergelog import now_at\n  cur, was = now_at(path)     # cur: where the file is now; was: the path its check records were made for"
+  },
+  {
+   "file": "merge_restored.py",
+   "group": "report",
+   "title": "放回原文件夹",
+   "what": "把找回的文件放回好盘上原来的文件夹（换下来的另存）",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "merge_restored.py RESTORED_ROOT MIRROR_ROOT BACKUP_ROOT LOG_DIR [--apply] [--only RELATIVE/SUBFOLDER]"
+   ],
+   "doc": "merge_restored.py - put restored files back into their original folders in the MIRROR (the copy on the rescue disk).\nNever touches the source volume.  Nothing is deleted: what a restored file replaces is moved to a backup folder.\n\n  merge_restored.py RESTORED_ROOT MIRROR_ROOT BACKUP_ROOT LOG_DIR [--apply] [--only RELATIVE/SUBFOLDER]\n                    [--exclude RELATIVE/PATH ...] [--skip-list FILE] [--allow-list FILE]\n  (excluded / skipped files and folders stay in RESTORED_ROOT and show as EXCLUDED in the plan; with --allow-list,\n   files not in that snapshot at the same size stay too and show as NOT_LISTED)\n\nFor every file RESTORED_ROOT/<path> the place MIRROR_ROOT/<path> is looked at:\n  NEW             nothing there                                     -> the restored file is moved there\n  REPLACE_EMPTY   a 0-byte placeholder                              -> placeholder to the backup, restored file in its place\n  REPLACE_CUT     a shorter file (whole clusters) whose bytes are exactly the beginning of the restored file\n                                                                    -> cut file to the backup, restored file in its place\n  SAME            the same content is already there                 -> nothing to do\n  CONFLICT        anything else (different content, longer file...) -> nothing is done, listed for a decision\nWithout --apply only LOG_DIR/merge_plan.tsv is written.  With --apply every move is appended to LOG_DIR/merge_log.tsv."
+  },
+  {
+   "file": "merge_skiplist.py",
+   "group": "report",
+   "title": "放回前先跳过",
+   "what": "列出还没逐帧检查通过的视频，放回时先跳过它们",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "merge_skiplist.py RESTORED_ROOT SAMPLE_CHECK.jsonl OUT.txt [--accept RELATIVE/PATH ...]"
+   ],
+   "doc": "merge_skiplist.py - list the videos under RESTORED_ROOT that are NOT yet frame-checked OK, so that merge_restored.py\nleaves them where they are for now (--skip-list).  Read-only; writes only OUT.\n\n  merge_skiplist.py RESTORED_ROOT SAMPLE_CHECK.jsonl OUT.txt [--accept RELATIVE/PATH ...]\n\nA video (.mp4 / .mov) may be merged when its newest frame-check record (same path, same size) says OK, or when it is\nnamed with --accept (a file whose known damage is documented, e.g. one clip the owner has looked at and accepted).  Every other video is listed.\nFiles that are not videos are not listed (they were checked by the tool that restored them)."
+  },
+  {
+   "file": "zero_status.py",
+   "group": "report",
+   "title": "0 字节文件结果表",
+   "what": "每个 0 字节文件现在的结果（CSV 表格，中文表头）",
+   "safety": "report",
+   "needs": [],
+   "usage": [
+    "zero_status.py ORIGINAL_ZERO_LIST.csv OUT_CSV"
+   ],
+   "doc": "zero_status.py - the current result for every 0-byte file of the original list (CSV for the user, Chinese headers).\nRead-only on everything except OUT_CSV.\n\n  zero_status.py ORIGINAL_ZERO_LIST.csv OUT_CSV\n\nA file counts as found when its content is in $RESCUE_RECOVERED/restored/ under its own path,\nor was put back from there into its own folder (merge_restored.py, logs/merge/merge_log.tsv; mergelog.now_at); how it\nwas found comes from the move logs of each step (latest move wins); for a file not found, the reason comes from the\nmatching plan."
+  },
+  {
+   "file": "cut_status.py",
+   "group": "report",
+   "title": "截断文件结果表",
+   "what": "每个截断文件现在的结果（CSV 表格，中文表头）",
+   "safety": "report",
+   "needs": [],
+   "usage": [
+    "cut_status.py ORIGINAL_CUT_LIST.csv OUT_CSV"
+   ],
+   "doc": "cut_status.py - the current result for every cut-off file of the original list (CSV for the user, Chinese headers).\nRead-only on everything except OUT_CSV.\n\n  cut_status.py ORIGINAL_CUT_LIST.csv OUT_CSV\n\nReads the logs of every completion step under $RESCUE_WORK/logs (whole-file completion, tail\ncompletion, tail search, RED stitching, orphan-index completion, complete copies, playable beginnings, frame checks)\nand gives each file its best result.  A file counts as completed only when a log says it was written after its checks.\nA completed file that was put back into its own folder (merge_restored.py, logs/merge/merge_log.tsv) is shown there,\nwith the checks that were made for it in restored/ (mergelog.now_at)."
+  },
+  {
+   "file": "report_rebuild.py",
+   "group": "report",
+   "title": "修好的视频清单",
+   "what": "修好的视频清单（CSV 表格，中文表头）",
+   "safety": "report",
+   "needs": [],
+   "usage": [
+    "report_rebuild.py APPLY_LOG MIRROR_ROOT OUT_CSV [COPIES_TSV COPIES_CHECK_LOG OUT_COPIES_CSV]"
+   ],
+   "doc": "report_rebuild.py - lists for the user (CSV, Chinese headers):\n  1. the cut-off DJI/iPhone videos: what was made playable, or where a complete copy of the same file is\n  2. every damaged file (0 bytes or cut off) that has a complete copy in another folder, with the playback check\n\n  report_rebuild.py APPLY_LOG MIRROR_ROOT OUT_CSV [COPIES_TSV COPIES_CHECK_LOG OUT_COPIES_CSV]"
+  },
+  {
+   "file": "write_unrecoverable_notes.py",
+   "group": "report",
+   "title": "写“无法恢复的文件”说明",
+   "what": "在每个有问题的文件夹里写一份说明；加 --apply 才写进去",
+   "safety": "report",
+   "needs": [],
+   "usage": [
+    "write_unrecoverable_notes.py [--apply]"
+   ],
+   "doc": "write_unrecoverable_notes.py - write \"_无法恢复的文件.txt\" into every top-level folder of the Rescue mirror that has\nsomething not (fully) recovered, plus an overall \"_无法恢复的文件_总表.txt\" at the mirror root.\n\n  write_unrecoverable_notes.py [--apply]\n\nSources (all on Rescue): 报告/0字节文件清单.csv, 报告/被截断的文件清单.csv, logs/r3d_finish/apply*.jsonl,\nlogs/r3d_bridge/apply.jsonl (segments finished after the lists were made), logs/deleted1/deleted.tsv,\nlogs/r3d_verify_all_1207.jsonl (whole-mirror RED check, if present), 报告/幽灵文件夹清单.txt (folder names only).\nWithout --apply the notes are printed (first lines) and written to logs/notes_preview/ only.\nA note that exists already is moved to logs/report_old/notes/<folder>_<time>.txt first (never overwritten in place).\nWhat belongs to one rescue only - files to single out, folders whose files were deleted while already empty, notes\non folders that are not footage, texts for ghost folders, extra lines for the overall index - comes from\ncase_notes.json in the work folder if it is there: see examples/case_notes.example.json."
+  },
+  {
+   "file": "prewipe_check.py",
+   "group": "report",
+   "title": "清空坏盘前的核对",
+   "what": "清空坏盘之前的最后核对",
+   "safety": "report",
+   "needs": [],
+   "usage": [
+    "prewipe_check.py OLD_DUALWALK.tsv NEW_DUALWALK.tsv MIRROR_INDEX.tsv MERGE_LOG.tsv OUT_PREFIX"
+   ],
+   "doc": "prewipe_check.py - last check before the Expansion disk is wiped.  Reads logs and lists only; writes only its outputs.\n\n  prewipe_check.py OLD_DUALWALK.tsv NEW_DUALWALK.tsv MIRROR_INDEX.tsv MERGE_LOG.tsv OUT_PREFIX\n\n1. CHANGES   Expansion now (NEW raw walk) against the walk the copy was checked with (OLD): entries added, removed or\n             changed (size / modification time / first cluster).  macOS housekeeping folders are counted apart.\n2. FILES     every file on Expansion in the NEW walk (both views: the true one and the one macOS saw, which is what\n             the copy was made from) against the Rescue mirror at the same path:\n               SAME            same size in the mirror (the copy was checked by re-reading it, logs/verify_main)\n               ZERO_FILLED     0 bytes on Expansion, recovered content in the mirror (merge_log)\n               ZERO_LEFT       0 bytes on Expansion and still 0 bytes in the mirror (listed in the 0-byte report)\n               REPLACED        a cut file replaced by a longer/fixed version in the mirror (merge_log)\n               TRASH_SAVED     in Expansion's .Trashes; same size under _Recovered_Trash_from_Expansion\n               SYMLINK         a symbolic link (an \"XSym\" file on exFAT), recreated as a real link in the mirror\n               SYSTEM          macOS / Windows housekeeping (.Spotlight-V100, .fseventsd, System Volume Information,\n                               $RECYCLE.BIN, .TemporaryItems, .DocumentRevisions-V100)\n               MISSING / SIZE_DIFF / TRASH_MISSING   problems: not in the mirror, or a different size with no log row\nNames are compared after NFC normalisation and the SFM mapping macOS uses on exFAT (U+F020..U+F029 -> \" * : < > ? \\ | space .).\n\nOutputs: OUT_PREFIX.summary.json, OUT_PREFIX.problems.tsv, OUT_PREFIX.changes.tsv"
+  },
+  {
+   "file": "rr_cleanup.py",
+   "group": "report",
+   "title": "收拾找回文件夹",
+   "what": "把找回文件夹里已经用上的东西挪到工作文件夹",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "rr_cleanup.py [--apply]"
+   ],
+   "doc": "rr_cleanup.py - move the leftovers of earlier steps out of $RESCUE_RECOVERED into\n$RESCUE_WORK, so that _Recovered_from_FreeSpace keeps only material that is not in the mirror yet.\nMoves only (same volume, os.rename); deletes nothing; never overwrites (a taken destination stops that move).\n\n  rr_cleanup.py [--apply]\n\nEach moved file is one row in logs/merge/rr_cleanup_1207.tsv; one summary line per group goes to\nlogs/merge/README_moves.txt."
+  },
+  {
+   "file": "dupes_find.py",
+   "group": "report",
+   "title": "找重复的文件",
+   "what": "找好盘上互为副本的文件",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "dupes_find.py INDEX.tsv OUT_DIR [--full]"
+   ],
+   "doc": "dupes_find.py - find files on the Rescue disk that are copies of each other.  Read-only: it never changes, moves or\ndeletes anything on the disk it looks at.\n\n  dupes_find.py INDEX.tsv OUT_DIR [--full]\n\n  INDEX.tsv  output of mirror_index.py (size, mtime, birthtime, ino, nlink, path relative to $RESCUE_DEST)\n  OUT_DIR    gets groups.jsonl (one line per group of copies), hash_cache.jsonl (so a re-run reads nothing twice)\n             and progress.log\n\nWhich files: 1 MiB or larger; not AppleDouble files (._*); not the raw chunks in _Recovered_from_FreeSpace/carved;\nnot files inside app/library packages (.photoslibrary, .lrdata, .app ...), whose parts must never be removed one by\none.  Hard links to one file (same inode) count once.\n\nHow: same size -> same first 64 KiB -> same sample (the first 4 MiB, the last 4 MiB and 16 x 1 MiB spread evenly\nbetween; files up to 24 MiB are read whole) -> with --full, same BLAKE2b of the whole file.  A group's \"method\" says\nhow far it was checked: \"whole\" (small files read whole, or --full), \"sample\".  Reads use F_NOCACHE."
+  },
+  {
+   "file": "dupes_verify.py",
+   "group": "report",
+   "title": "逐字节比对副本",
+   "what": "把每组副本从头到尾逐字节比对",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "dupes_verify.py GROUPS.jsonl HASH_CACHE.jsonl OUT_DIR [--limit-groups K]"
+   ],
+   "doc": "dupes_verify.py - read every copy in every duplicate group from start to end and compare the whole content.\nRead-only: it never changes, moves or deletes anything on the disk it looks at.\n\n  dupes_verify.py GROUPS.jsonl HASH_CACHE.jsonl OUT_DIR [--limit-groups K]\n\n  GROUPS.jsonl      groups.jsonl from dupes_find.py (biggest first)\n  HASH_CACHE.jsonl  hash_cache.jsonl from the same dupes_find.py run (its \"sample\" of a file up to 24 MiB is\n                    already a hash of the whole file)\n  OUT_DIR           gets full_cache.jsonl (one line per file read; a re-run reads nothing twice),\n                    verified.jsonl (one line per group) and summary.json, progress.log\n\nPer file: lstat first; a file that is gone or whose size or mtime changed since the index is left out (\"gone\").\nFiles up to 24 MiB: the whole-file hash from dupes_find is used.  Larger files: BLAKE2b-256 of the whole file,\nread with F_NOCACHE in 16 MiB pieces by a reader thread while the main thread hashes.\nA group is split by that whole-file hash: \"same\" = lists of 2+ files whose whole content is identical,\n\"odd\" = files that looked like copies but are not."
+  },
+  {
+   "file": "dupes_report.py",
+   "group": "report",
+   "title": "重复文件报告",
+   "what": "重复文件的说明（中文）",
+   "safety": "report",
+   "needs": [],
+   "usage": [
+    "dupes_report.py INDEX.tsv GROUPS.jsonl REPORT_DIR"
+   ],
+   "doc": "dupes_report.py - turn dupes_find.py's groups.jsonl into the reports for the user (Chinese).  Writes only report files.\n\n  dupes_report.py INDEX.tsv GROUPS.jsonl REPORT_DIR\n\n  REPORT_DIR/重复的文件_清单.csv      one row per group of identical files\n  REPORT_DIR/重复的文件夹_清单.csv    one row per pair of folders that hold copies of the same files\n  REPORT_DIR/重复的文件_说明.txt      the summary to read first\n\nFolder pairs: for two copies a/x/y/F and b/x/y/F the copied folder is \"x\" (the top of the common trailing folders),\nso the pair is (a/x, b/x).  Copies with no common trailing folder pair their parent folders.  \"All of A is in B\" counts\nonly files of 1 MiB or more (the ones that were compared), from the index."
+  },
+  {
+   "file": "dupes_safe.py",
+   "group": "report",
+   "title": "哪些副本可以删",
+   "what": "算出哪些副本删了也不会丢东西",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "dupes_safe.py VERIFIED.jsonl INDEX.tsv OUT_DIR"
+   ],
+   "doc": "dupes_safe.py - from the whole-file comparison (dupes_verify.py), work out which copies can be deleted without losing\nanything, and write the lists for the user (Chinese).  Read-only on the disk it looks at; writes only into OUT_DIR.\n\n  dupes_safe.py VERIFIED.jsonl INDEX.tsv OUT_DIR\n\n  VERIFIED.jsonl  from dupes_verify.py (\"same\" = lists of files whose whole content is identical)\n  INDEX.tsv       the mirror_index.py output the duplicate search used (to pick candidate folders)\n  OUT_DIR         decisions.jsonl (every candidate folder and its verdict), folders.jsonl, files.jsonl,\n                  summary.json, and report/ with the files for the user\n\nRules\n- A whole folder D is offered only if it is an exact copy of a folder K, or K holds a copy of every file in D under\n  the same folder name; neither contains the other; and every file in D, walked on the disk now (all sizes, AppleDouble\n  files too), has an identical copy that stays: the file at the same place in K (compared whole), or another copy of the\n  same content (whole-file comparison).  A 0-byte or cut-short file in D whose counterpart in K is the same bytes plus\n  more counts as covered.  .DS_Store (Finder window settings) and my own _无法恢复的文件.txt are not counted.\n- Folders are taken biggest first.  A folder is skipped if it holds a copy that an already chosen deletion relies on.\n- Then each group of identical files that still has 2+ copies keeps one (a copy a chosen deletion relies on, else the\n  best place by rank()) and offers the rest.\n- Never offered: anything inside the folders in $DUPES_ARCHIVES (colon separated, default SteamLibrary - whole-disk\n  backups, game libraries: their\n  internal copies belong to the programs), or inside an app/library package."
+  },
+  {
+   "file": "dupes_safe_check.py",
+   "group": "report",
+   "title": "复核可删的副本",
+   "what": "独立复核上一步的结论",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "dupes_safe_check.py SAFE_OUT_DIR VERIFIED.jsonl"
+   ],
+   "doc": "dupes_safe_check.py - independent check of dupes_safe.py's lists: if the user deleted every folder in folders.jsonl\nand every file in files.jsonl, would each content still have a copy left?  Read-only.\n\n  dupes_safe_check.py SAFE_OUT_DIR VERIFIED.jsonl\n\nChecks\n1. no folder to keep (\"keep\") lies inside a folder to delete, and no two folders to delete contain each other;\n2. every group of identical files (whole-file comparison) keeps at least one copy outside everything to delete;\n3. every file to delete has its named \"keep\" copy outside everything to delete, and that copy is on the disk now\n   with the same size;\n4. every file to delete is on the disk now with the size the comparison saw.\nPrints OK or the list of problems."
+  },
+  {
+   "file": "dupes_safe_report.py",
+   "group": "report",
+   "title": "可删副本报告",
+   "what": "可删副本的说明（中文）",
+   "safety": "report",
+   "needs": [],
+   "usage": [
+    "dupes_safe_report.py SAFE_OUT_DIR VERIFIED.jsonl REPORT_DIR"
+   ],
+   "doc": "dupes_safe_report.py - write the user's report (Chinese) from dupes_safe.py's output.  Writes only report files.\n\n  dupes_safe_report.py SAFE_OUT_DIR VERIFIED.jsonl REPORT_DIR\n\n  REPORT_DIR/重复的文件_说明.txt              read this first\n  REPORT_DIR/可以删的重复文件夹_清单.csv       whole folders that can go\n  REPORT_DIR/可以单独删的重复文件_清单.csv     single files that can go"
+  },
+  {
+   "file": "dupes_stage.py",
+   "group": "report",
+   "title": "副本挪到一处",
+   "what": "把可删的副本挪进一个文件夹，删不删由你在访达里决定",
+   "safety": "moves",
+   "needs": [],
+   "usage": [
+    "dupes_stage.py stage SAFE_OUT_DIR VERIFIED.jsonl STAGE_DIR LOG.tsv [--root R] [--apply]",
+    "dupes_stage.py undo LOG.tsv [--root R] [--apply]"
+   ],
+   "doc": "dupes_stage.py - move the copies that dupes_safe.py found safe to delete into one folder on the same disk, keeping\ntheir original folder paths inside it, so the user can delete them in one go in Finder.  Nothing is deleted.\n\n  dupes_stage.py stage SAFE_OUT_DIR VERIFIED.jsonl STAGE_DIR LOG.tsv [--root R] [--apply]\n  dupes_stage.py undo LOG.tsv [--root R] [--apply]\n\nWithout --apply it only checks and says what it would move: nothing is moved.\n\nstage: for every folder in folders.jsonl and every file in files.jsonl (paths relative to the root):\n  - the item and its kept copy must exist now; a file and its kept copy must still have the size and mtime the\n    whole-file comparison saw (folders: re-run dupes_safe.py + dupes_safe_check.py right before staging);\n  - the item must be on the same disk as STAGE_DIR (a rename, so nothing is copied) and STAGE_DIR/<path> must be free;\n  - os.rename; a Finder companion \"._name\" lying next to the item goes along;\n  - one log line per move: time, kind, original, staged, kept copy, bytes.\n  Then writes STAGE_DIR/说明.txt and STAGE_DIR/清单.csv for the user.\nundo: moves every logged item back, newest first, only where the original path is free."
+  },
+  {
+   "file": "fixtures/make_test_image.py",
+   "group": "test",
+   "title": "造 16 TiB 测试盘",
+   "what": "造一块跨过 16 TiB 的 exFAT 测试盘（稀疏文件）并给体检和读出打分；应用里“自检”就是从它来的",
+   "safety": "test",
+   "needs": [],
+   "usage": [
+    "make_test_image.py build IMAGE --mode sim|live --expected OUT.json",
+    "make_test_image.py score-report REPORT.json EXPECTED.json",
+    "make_test_image.py score-extract DEST EXPECTED.json"
+   ],
+   "doc": "Build a >16 TiB exFAT test scene inside a raw image, and score exfat-doctor's results against it.\n\n  make_test_image.py build IMAGE --mode sim|live --expected OUT.json\n  make_test_image.py score-report REPORT.json EXPECTED.json\n  make_test_image.py score-extract DEST EXPECTED.json\n\nHow to get IMAGE (16 TiB + 64 GiB sparse file; only a few hundred MB are really used, on APFS):\n  python3 -c \"open('t.img','wb').truncate((1<<44)+(64<<30))\"\n  hdiutil attach -nomount -noautofsck -imagekey diskimage-class=CRawDiskImage t.img   -> /dev/diskN\n  (check that /dev/diskN really is the image: diskutil info /dev/diskN -> Disk Image, same size)\n  newfs_exfat -R -b 262144 -v T16 /dev/rdiskN ; hdiutil detach /dev/diskN\n\nThe script writes only into IMAGE.\n\nsim  : the whole scene, including what macOS writes at the wrong (wrapped) place - for testing the\n       checker and the extractor without mounting anything.\nlive : only what a correct exFAT driver (e.g. Windows) would have written.  The Mac-made folders are then\n       created by the real macOS driver: mount the image, mkdir MacMade, mkdir Unreadable, create files in\n       MacMade, unmount, then check.\n\nThe bug being modelled: the macOS exFAT driver reads and writes FOLDER contents that lie at or beyond byte\n2^44 (16 TiB) of the partition at (position mod 2^44).  File contents are read and written correctly."
+  },
+  {
+   "file": "fixtures/copy_test.py",
+   "group": "test",
+   "title": "测安全拷贝",
+   "what": "安全拷贝和核对的完整测试：续传、故意弄坏、跳过清单",
+   "safety": "test",
+   "needs": [],
+   "usage": [
+    "copy_test.py EXFAT_DOCTOR_BINARY WORKDIR"
+   ],
+   "doc": "End-to-end test of `exfat-doctor copy` and `verify` on an ordinary folder tree.\n\n  copy_test.py EXFAT_DOCTOR_BINARY WORKDIR\n\nBuilds WORKDIR/src (names in several scripts, AppleDouble files, extended attributes, a symlink, empty\nfolders, a file to skip, a big file), then checks: a copy that is stopped and goes on, copy + verify, what a check\nreport says to leave out, a corrupted copy that verify must catch and the next copy repairs, and commands that must be\nrefused.  (Disks that drop out and bad spots: `exfat-doctor selftest`.)  Only writes inside WORKDIR."
+  },
+  {
+   "file": "fixtures/video_tools_test.py",
+   "group": "test",
+   "title": "测修视频",
+   "what": "用你自己相机的视频，测试修视频的两种办法（untrunc、重建索引）和逐帧检查",
+   "safety": "test",
+   "needs": [
+    "untrunc"
+   ],
+   "usage": [
+    "video_tools_test.py BIN_DIR CASES_JSON OUT_DIR"
+   ],
+   "doc": "video_tools_test.py - tests the ways exFAT 硬盘医生 repairs videos (untrunc, rebuild-index) and checks them (framecheck) on\nreal camera files.\n\n  cd / && /usr/bin/python3 -I video_tools_test.py BIN_DIR CASES_JSON OUT_DIR\n\nBIN_DIR     folder with untrunc, framecheck and exfat-doctor (the app's Contents/MacOS).  With VideoTools/bin, the variable\n            EXFATDOCTOR_CLI says where exfat-doctor is (.build/release/exfat-doctor)\nCASES_JSON  which clips to use; kept with the footage, not in the project.  Only read:\n              {\"media_root\": \"/Volumes/SomeDisk\",\n               \"cases\": [[\"sony\", \"Folder/C0002.MP4\", \"Folder/C0001.MP4\", \"repairs\"], ...]}\n            each case: camera, reference clip A, clip B to damage (paths relative to media_root), and what is known of\n            that camera: \"repairs\" (untrunc does), \"rebuilds\" (rebuild-index does; what untrunc makes of it is only noted),\n            \"fails\" (neither) or \"index_at_start\".  The first case must be \"repairs\".\nOUT_DIR     an empty work folder; every copy and result goes there (nothing is deleted)\n\nFor each camera a complete clip B is copied with only its first 60 % (cut at a 256 KiB boundary, so the index box\n'moov' at the end is lost), untrunc rebuilds the copy with another clip A of the same camera as the model, and\nframecheck decodes the result.  Cameras of the kind \"rebuilds\" then go through exfat-doctor: clip-info has to know them,\nrebuild-index has to repair the copy with A - and without any reference if the clip has a spare index inside.  If Homebrew's\nffmpeg is installed, every repaired picture is also compared (MD5 of the decoded frame) with the original's, for \"rebuilds\"\nthe sound, too, and every picture in front of the cut has to be there.  Also: framecheck on the good originals, on a cut copy\nthat keeps its index at the start (Canon), and on a copy with 1 MiB zeroed in the middle (it must find errors).\nResults: OUT_DIR/results.jsonl and a table on stdout.  Exit status 0 when every expectation holds."
+  },
+  {
+   "file": "test_carve_free.py",
+   "group": "test",
+   "title": "测扫空闲区",
+   "what": "造一个小的 exFAT 测试盘，模拟各种损坏，看扫空闲区能不能原样找回",
+   "safety": "test",
+   "needs": [],
+   "usage": [
+    "test_carve_free.py WORKDIR SAMPLE_ROOT SAMPLES.json"
+   ],
+   "doc": "test_carve_free.py - end-to-end self test of carve_free.py on a small synthetic exFAT volume.\n\n  test_carve_free.py WORKDIR SAMPLE_ROOT SAMPLES.json\n\nSAMPLES.json says which real files to use (paths relative to SAMPLE_ROOT): see examples/test_samples.example.json.\n\nReal media files (taken from SAMPLE_ROOT, a healthy copy) are laid out in a volume image the way they were\nfound on the damaged disk: everything marked FREE in the bitmap, some files in one piece without FAT entries,\nsome broken into pieces with other files squeezed in between (FAT chain intact), deleted directory entries\nfor a few of them, a cut-off tail, a misleading old FAT chain lying over newer files, ...\ncarve_free.py is then run for real and every file must come back with exactly its original bytes."
+  },
+  {
+   "file": "test_guards.py",
+   "group": "test",
+   "title": "测保护措施",
+   "what": "故意制造故障，检查扫空闲区的保护措施",
+   "safety": "test",
+   "needs": [],
+   "usage": [
+    "test_guards.py WORKDIR"
+   ],
+   "doc": "test_guards.py - fault injection for carve_free.py on the synthetic volume that test_carve_free.py leaves in WORKDIR.\n\n  test_guards.py WORKDIR\n\nChecks that an unattended run\n  * survives an exception in a parser, in the handling of one named file / one chain / one swept piece,\n  * goes on (with a warning and a list) when the volume changed after the snapshot,\n  * stops at once, without marking anything done, when the source device stops answering.\nEverything runs with --dry-run inside WORKDIR."
+  },
+  {
+   "file": "test_carvelib.py",
+   "group": "test",
+   "title": "测认文件",
+   "what": "用好盘上的真文件，检查认文件准不准",
+   "safety": "read",
+   "needs": [],
+   "usage": [
+    "test_carvelib.py [--per-ext N] [--max-gb G] [--total-gb T] ROOT [ROOT...]"
+   ],
+   "doc": "test_carvelib.py - check carvelib against real files (read from a healthy volume, e.g. the rescue copy).\n\n  test_carvelib.py [--per-ext N] [--max-gb G] [--total-gb T] ROOT [ROOT...]\n\n1. walker test: each sample is fed in cluster-sized pieces; the walker must find the exact file length.\n2. carver test: the samples are laid out one after another on cluster boundaries in a virtual volume\n   (with a leading unknown \"tail\", a few empty clusters and unknown blobs in between); Carver.span()\n   must cut out every file with exactly its original bytes (SHA-256)."
+  },
+  {
+   "file": "test_rebuild.py",
+   "group": "test",
+   "title": "测重建索引",
+   "what": "用你自己相机的视频，检查重建索引修得对不对（逐帧比对）",
+   "safety": "test",
+   "needs": [
+    "ffmpeg"
+   ],
+   "usage": [
+    "test_rebuild.py MIRROR_ROOT OUT_DIR CASES.json [case ...]"
+   ],
+   "doc": "test_rebuild.py - does rebuild_index.py repair DJI and iPhone (ProRes) clips from the user's own cameras correctly?\n\nFor each case a complete clip B from the main copy is damaged ON A COPY in the two ways found on the Expansion drive:\n  cut    only the first 60 % of the file (cut on a 256 KiB cluster boundary; the index at the end is lost)\n  piece  only the bytes 40 %..80 % (raw clusters from the middle, no file start at all)\nrebuild_index.py then rebuilds each with another clip A as reference.  Checks:\n  picture  every frame is decoded and compared (MD5 of the decoded picture) with the frames of the original B\n  sound    the decoded sound is compared sample by sample with the original's, and for pieces the offset between\n           picture and sound is measured against the original (0 ms = in sync)\nReads the main copy on Rescue only; writes only into OUT_DIR.\n\n  test_rebuild.py MIRROR_ROOT OUT_DIR CASES.json [case ...]\n\nCASES.json: {\"name\": [\"reference clip A\", \"clip B to damage\"], ...}, paths relative to MIRROR_ROOT;\nsee examples/test_rebuild_cases.example.json."
+  },
+  {
+   "file": "test_untrunc.py",
+   "group": "test",
+   "title": "测 untrunc",
+   "what": "用你自己相机的视频，检查 untrunc 修得对不对",
+   "safety": "test",
+   "needs": [
+    "ffmpeg",
+    "untrunc"
+   ],
+   "usage": [
+    "test_untrunc.py UNTRUNC MIRROR_ROOT OUT_DIR CASES.json"
+   ],
+   "doc": "test_untrunc.py - does untrunc (github.com/anthwlock/untrunc) repair videos from the user's own cameras correctly?\n\nFor each camera a complete clip B from the main copy is damaged ON A COPY in two ways that occur on the Expansion drive:\n  cut       only the first 60 % of the file, cut on a 256 KiB cluster boundary (the index box 'moov' at the end is lost)\n  headless  only the middle part (40 %..80 %) without any file start, behind a made-up header (ftyp of the reference + mdat)\nuntrunc then rebuilds each damaged copy with another clip A from the same folder as reference.  Every frame of the\nresult is decoded and compared (MD5 of the decoded picture) with the frames of the undamaged original B.\nReads the main copy on Rescue only; writes only into OUT_DIR.\n\n  test_untrunc.py UNTRUNC MIRROR_ROOT OUT_DIR CASES.json\n\nCASES.json: [[\"camera\", \"reference clip A\", \"clip B to damage\"], ...], paths relative to MIRROR_ROOT;\nsee examples/test_untrunc_cases.example.json."
+  }
+ ]
+}

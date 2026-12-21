@@ -1,0 +1,32 @@
+exFAT 硬盘医生 里的开源组件
+==========================
+
+“修视频”这一页用到两个小程序，放在 exFAT硬盘医生.app/Contents/MacOS/ 里：
+
+  untrunc      修复视频：照着一段好的参照视频，重建被截短的视频的索引。
+               来自 https://github.com/anthwlock/untrunc ，许可：GNU 通用公共许可证第 2 版（GPL-2.0），
+               许可全文见 licenses/untrunc_COPYING_GPL-2.0.txt。
+               2026-12-12 由 exFAT 硬盘医生改过三处（改动全文见 source/untrunc-exfatdoctor.patch）：
+                 1. 视频读不到底、或者新视频写不进去时，停下来说明，不再当作修好了；
+                 2. H.264 视频的参数读对了，认得准每一帧画面在哪里结束；
+                 3. 视频中间有大段空白时，说出位置和长度。
+
+  framecheck   逐帧检查视频。exFAT 硬盘医生自己写的，源代码见 source/framecheck.c。
+
+两个程序都静态链接了 FFmpeg 8.1.4（https://ffmpeg.org ），许可：GNU 宽通用公共许可证第 2.1 版或更新版本
+（LGPL-2.1+），许可全文见 licenses/ffmpeg_COPYING.LGPLv2.1.txt 和 licenses/ffmpeg_LICENSE.md。
+用的是 FFmpeg 官方源代码包，没有改动；只编译了解码、解析和读取文件的部分，没有用 GPL 的部分，也没有用别的外部库。
+
+按照这些许可，程序的完整源代码和编译方法跟程序放在一起：
+
+  source/ffmpeg-8.1.4.tar.xz          FFmpeg 官方源代码包（原样）
+  source/untrunc-v1-80844ce.tar.gz    untrunc 的源代码（原样；编译之前打上下面的改动）
+  source/untrunc-exfatdoctor.patch    上面说的三处改动
+  source/framecheck.c                 framecheck 的源代码
+  source/build_video_tools.sh         编译这两个程序的脚本
+  BUILD.txt                           编译记录：版本、编译选项、怎样重新编译
+
+你可以按这些许可自由地使用、修改和转发这些程序；也可以用改过的 FFmpeg 重新编译它们（见 BUILD.txt）。
+这些程序不附带任何担保，详见各自的许可全文。
+
+exFAT 硬盘医生本身是独立的程序，只是把这两个程序作为单独的工具来运行。

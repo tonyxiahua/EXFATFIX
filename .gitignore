@@ -1,0 +1,6 @@
+.build/
+dist/
+.DS_Store
+*.exfatdoctor_partial
+VideoTools/bin/
+VideoTools/source/*.tar.*

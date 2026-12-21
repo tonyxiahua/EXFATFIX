@@ -1,0 +1,21 @@
+{
+ "disk_name": "坏盘",
+ "special_files": {
+  "某个文件夹/某段长视频.MOV": "完整的一份在另一块盘上（RESCUE_EXTRA 里同样的路径）；这里的只是被截断的前半段。那一份千万别删。"
+ },
+ "deleted_lost_folders": [
+  "某个文件夹/"
+ ],
+ "folder_notes": {
+  "SteamLibrary/": "这是 Steam 游戏库，不是素材。空掉的游戏文件不用找：在 Steam 里点“验证游戏文件完整性”，会自己重新下载。"
+ },
+ "ghost_text": {
+  "某个文件夹/未命名文件夹": "Finder 新建文件夹的默认名字，排查问题时建的空文件夹"
+ },
+ "benign_ghosts": [
+  "某个文件夹/未命名文件夹"
+ ],
+ "index_notes": [
+  "某个项目：写给用户看的特别说明，一条一行"
+ ]
+}
