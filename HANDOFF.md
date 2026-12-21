@@ -25,7 +25,7 @@ macOS 自带的 exFAT 驱动，在大于 16 TiB 的分区上会把**文件夹内
 仓库里有、但要知道的：
 
 - `VideoTools/bin/`（untrunc、framecheck，各约 27 MB，Apple 芯片 + Intel）和 `VideoTools/source/`（FFmpeg、untrunc 的源码包和改动）：已经编好放进来，`scripts/build_app.sh` 可以直接用。重新编用 `scripts/build_video_tools.sh`。
-- `Tests/stress_copy/`（拷贝的破坏性测试）和 `Tests/pages/`（新界面的页面测试）：**原样搬来，没有整理**，路径写死在原作者的工作盘上，各有一份 README。
+- `Tests/stress_copy/`（拷贝的破坏性测试）和 `Tests/pages/`（新界面的页面测试）：路径已换成环境变量，见 `Tests/README.md`；改完只实跑了一小部分。
 - 打包好的应用在 GitHub 的 Release 里，是从这个仓库重新打包的。
 
 仓库里没有的东西，和原因：
@@ -176,7 +176,7 @@ macOS 自带的 exFAT 驱动，在大于 16 TiB 的分区上会把**文件夹内
 | T2 | 独立检查 1.4 的“可以换格式” | 第 4.2 节。**在有人真的照软件的话去格式化之前做** |
 | T3 | 真机走一遍 | 从没有人用真的坏盘把软件从头点到尾，包括输密码的窗口。Intel 那一半也没在 Intel 机器上跑过 |
 | T4 | 用真的驱动复现 | `make_test_image.py --mode live`：装载测试映像，让 Mac 自己在 16 TiB 之后建文件夹，再体检；以及 `check --flush` 在真的 exFAT 目标上。做的时候不要接着别的大 exFAT 盘：所有 exFAT 盘共用同一个系统进程 |
-| T5 | 整理两套测试 | `Tests/stress_copy/`、`Tests/pages/` 已在仓库里，但路径写死、没法直接在别的机器上跑。要改成用环境变量 |
+| T5 | 把两套测试完整跑一遍 | 路径已换成环境变量（`Tests/README.md`），但改完只实跑了一小部分。要在一台干净的机器上从头跑完，把跑不起来的修好 |
 | T6 | 签名和公证 | Release 里的包是临时签名（没有 Developer ID），别的 Mac 第一次打开要在“隐私与安全性”里点“仍要打开”。有 Developer ID 后改用它签名并公证 |
 | T7 | SOP 跟上版本 | `docs/SOP.md` 是 1.4 的；1.4.1 改了视频修复的说法之后要同步，附录 C 的数字要用最终版程序重新得到 |
 | T8 | 定许可证 | 仓库现在没有 LICENSE 文件。软件里带的 untrunc 是 GPL-2.0，FFmpeg 是 LGPL-2.1；发布二进制时必须带上它们的源码和改动（`build_app.sh` 已经这么做）。**自己这部分代码用什么许可，要仓库主人决定** |
