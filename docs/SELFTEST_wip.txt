@@ -1,4 +1,12 @@
-分支 wip/1.4.1-video-fixes，2026-12-20，arm64 release。前三部分全过，“修视频”67 项里 2 项没通过：
+分支 wip/1.4.1-video-fixes，2026-12-20，arm64 release 版，完整自检。
 
-分支 wip/1.4.1-video-fixes，2026-12-20，arm64 release。前三部分全过，“修视频”67 项里 2 项没通过：
-分支 wip/1.4.1-video-fixes，2026-12-20，arm64 release。前三部分全过，“修视频”67 项里 2 项没通过：
+== disk：133 项通过，0 项没通过
+== copy：118 项通过，0 项没通过
+== media：22 项通过，0 项没通过
+== video：65 项通过，2 项没通过
+  没通过：iPhone ProRes：中间坏了几帧，说得出来，后面的声音照样对得上
+    声音和画面对不上：(pictures: 130, foreign: 0, usual: Optional(0.004999999999999449), worst: Optional(0.16166666666666663))；RebuildReport(method: ExFATCore.RebuildReport.Method.borders, codec: "apcn", width: 640, height: 360, rate: 30.0, pictures: 130, seconds: 4.333333333333333, sound: Optional(4.3395), lostAtEnd: 0.0, lostInside: 0.13529055242656732, holes: 1, gaps: [ExFATCore.RebuildReport.Gap(at: 2.1666666666666665, lost: 0.13529055242656732, unsure: true)], lostAtStart: 0.0, blankAtEnd: false, blank: 0.0, others: [], stills: [], badPictures: 0, badAt: nil, badSound: 0, otherSound: false, soundOff: nil, bytesUsed: 29780224, bytesOut: 29783359, keptDate: false, took: 0.02608191967010498)
+  没通过：iPhone ProRes：连声音一起坏了，补上一样长的安静，后面的照样对得上
+    声音和画面对不上：(pictures: 133, foreign: 0, usual: Optional(0.004999999999999449), worst: Optional(0.06166666666666698))；RebuildReport(method: ExFATCore.RebuildReport.Method.borders, codec: "apcn", width: 640, height: 360, rate: 30.0, pictures: 133, seconds: 4.433333333333334, sound: Optional(4.4395), lostAtEnd: 0.0, lostInside: 0.14621141447436617, holes: 1, gaps: [ExFATCore.RebuildReport.Gap(at: 2.5, lost: 0.14621141447436617, unsure: true)], lostAtStart: 0.0, blankAtEnd: false, blank: 0.0, others: [], stills: [], badPictures: 0, badAt: nil, badSound: 1, otherSound: false, soundOff: nil, bytesUsed: 29780224, bytesOut: 29860239, keptDate: false, took: 0.020360946655273438)
+
+合计：338 项通过，2 项没通过。
