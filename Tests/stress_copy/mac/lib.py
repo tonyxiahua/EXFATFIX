@@ -1,8 +1,9 @@
 # helpers for my tests of 1.2.2 (macos part); writes only below HFS and APFS
+import os as _os_env; _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import os, sys, hashlib, subprocess, json, time, random, unicodedata, stat, errno, ctypes, shutil, signal, re, fcntl
-R = "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211"
+R = (_EXFAT_STRESS_OLD)
 HFS = R + "/fix2/mine/mac"                                        # HFS+
-APFS = "/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_mac"      # APFS
+APFS = (_EXFAT_TEST_SCRATCH + "/me_mac")      # APFS
 EXE = os.environ.get("EXE_UNDER_TEST", R + "/snap2/exfat-doctor")
 OLD = R + "/audit/swift-core/build/.build/debug/exfat-doctor"
 LIBF = HFS + "/fault/libfault2.dylib"

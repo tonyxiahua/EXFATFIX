@@ -1,7 +1,8 @@
 # The source is an exFAT disk (here: a folder that calls itself one).  A file has no tag when it is copied; then the person gives it a tag in
 # Finder: macOS puts it into a new file "._clip.mov" beside it.  The next copies say 0, and the tag never gets into the copy.
 #   cd / && /usr/bin/python3 -I m02_exfat_tag_later.py
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine/h.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine/h.py')).read())
 TAG = b'bplist00\xa1\x01UGreen\x0a2'
 
 def double(c, rel):          # what Finder leaves on an exFAT disk: the attribute, and the file that holds it

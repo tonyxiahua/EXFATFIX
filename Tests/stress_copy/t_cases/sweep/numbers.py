@@ -1,6 +1,7 @@
 # do the numbers of every run add up?  (first run that ended with 0, and the clean second run, against the numbers of a run without any fault)
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import collections, json, os, sys
-B = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/sweep/'
+B = (_EXFAT_STRESS_HOME + '/t_cases/sweep/')
 def fin(p):
     out = []
     try:
@@ -11,7 +12,7 @@ def fin(p):
     return out
 FILES = {'small': 11, 'big': 12}
 for name in sys.argv[1:]:
-    recs = [json.loads(l) for l in open(B + name + '.jsonl')]; base = B + name if os.path.isdir(B + name) else '/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_cases/sweep_dst/' + name; c = collections.Counter(); eg = {}; ref = None
+    recs = [json.loads(l) for l in open(B + name + '.jsonl')]; base = B + name if os.path.isdir(B + name) else (_EXFAT_TEST_SCRATCH + '/me_cases/sweep_dst/') + name; c = collections.Counter(); eg = {}; ref = None
     for r in recs:
         f = fin('%s/%05d/log/copy.log' % (base, r['n']))
         if not f: c['no FINISHED line'] += 1; continue

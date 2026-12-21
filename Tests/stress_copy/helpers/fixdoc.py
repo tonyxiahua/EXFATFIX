@@ -1,4 +1,5 @@
-p = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/patch/py3_points.py'
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+p = (_EXFAT_STRESS_HOME + '/patch/py3_points.py')
 t = open(p, encoding='utf-8').read()
 q = '"' * 3
 a = 'it can have been saved again exactly that much later.' + q + '\nimport sys'

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # the copier (copy --verify) is killed at random moments again and again, with large files; at the end everything is compared.  argv: signal, trials, seed
 SIG, TRIALS, SEED = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3])
 S = BASE + '/new/n20_src'; R = random.Random(20)

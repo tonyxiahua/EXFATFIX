@@ -1,6 +1,6 @@
 #!/bin/zsh
 # rounds.sh OUTFILE PAR "PROFILE FIRST LAST" ... : plays them in pieces of 600 episodes; in between the files of the finished ones are emptied (nothing is deleted)
-M=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/machine; V=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_machine/vol
+M=${EXFAT_STRESS_HOME:?}/machine; V=${EXFAT_TEST_SCRATCH:?}/me_machine/vol
 O=$1; N=$2; shift 2; cd /
 for x in $@; do
   set -- ${=x}; a=$2

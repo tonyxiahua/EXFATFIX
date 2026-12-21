@@ -1,5 +1,6 @@
 # extract from the exFAT image of the tool's own self-test, with the Mac in another time zone on the second run; then verify
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 IMG = APFS + "/self/1_硬盘/测试盘_16TiB.img"; W = newdir("x1_tz"); D, LG = W + "/out", W + "/log"
 def ex(tz, *extra):

@@ -1,5 +1,6 @@
 # N7: does Stop end a copy whose disk answers every write with EINTR?  The reviewer waited 3 + 3 s after the signals; main.swift ends the program 15 s after a stop.
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 def play(c, root, op, extra=''):
     e = {k: v for k, v in os.environ.items() if not k.startswith('FX')}
     e.update(DYLD_INSERT_LIBRARIES=LIB, FX_ROOTS='src=%s;dst=%s;log=%s' % (c.src, c.dst, c.log), FX='op=%s,root=%s,count=-1,err=4%s' % (op, root, extra), FX_LOG=c.b + '/fx.log')

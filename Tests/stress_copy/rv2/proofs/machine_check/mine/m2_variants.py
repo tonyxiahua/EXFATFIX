@@ -1,6 +1,7 @@
 # M2 in other forms: (a) a file is hidden / locked later on an exFAT source; (b) a FOLDER gets a tag later (exFAT, and the Mac's own format);
 # (c) many files after a first copy by 1.2.1: what does the fix cost?  (d) 1.2.1's list, no change at all: does the fix leave the second run alone?
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 TAG = b'bplist00\xa1\x01UGreen\x0a2'
 def fl(p): return os.lstat(p).st_flags & (stat.UF_HIDDEN | stat.UF_IMMUTABLE)
 which = sys.argv[1:] or 'abcd'

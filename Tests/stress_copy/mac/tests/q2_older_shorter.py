@@ -1,5 +1,6 @@
 # A complete, verified copy; then the source file is cut short by a repair (same dates), or is an OLDER file than the one copied.
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 W = newdir("q2_older_shorter"); S, D, L = W + "/src", W + "/dst", W + "/log"; t = 1760000000; rnd = random.Random(2)
 put(S + "/cut by a repair.mov", rnd.randbytes(3_000_000), t); put(S + "/cut to one byte.mov", rnd.randbytes(3_000_000), t); put(S + "/older file back.drp", b"the new project, saved on the 9th " * 1000, t); put(S + "/untouched.mov", b"u" * 1000, t)

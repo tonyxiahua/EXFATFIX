@@ -2,7 +2,8 @@
 #  1  rc 0  -> the copy is the same as the source, and nothing that was in DEST before is lost
 #  2  rc 1  -> whatever is not the same is named in problems.tsv (capital kinds)
 #  3  no crash, no hang;  4  the second run (no fault) ends with rc 0 and an identical copy
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 import concurrent.futures, itertools
 MINE = {'Reel/clip2.mov': b'my own clip 2' * 1000, 'notes.txt': b'my own notes', 'Reel/Day 2': b'a file where the folder will be', 'Reel/link': b'a file where the link will be', 'other/kept.txt': b'nothing to do with it'}
 

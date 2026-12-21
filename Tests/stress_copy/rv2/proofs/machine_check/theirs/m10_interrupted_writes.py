@@ -1,6 +1,7 @@
 # A disk (or its driver) that answers every write with "interrupted" (EINTR): reading gives up after 1000 times, writing never does.
 #   cd / && /usr/bin/python3 -I m10_interrupted_writes.py
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/theirs/h.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/theirs/h.py')).read())
 import signal
 def play(c, root, op):
     e = {k: v for k, v in os.environ.items() if not k.startswith('FX')}

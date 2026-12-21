@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read()); exec(open(C + '/vol.py').read())
 # R51: one bad spot and where it must not matter
 rnd = random.Random(151); W = place('r51', True); v = Vol(W + '/a.img', size=256 << 20, cs=32768); v.free = 1200; v.root(*[v.file('f%d.mov' % i, rnd.randbytes(100_000)) for i in range(5)]); v.done(); fat = v.fatsec * 512; end = fat + v.fatlen * 512
 say('FAT at %d..%d, cluster heap at %d, bitmap at %d, up-case at %d, root at %d' % (fat, end, v.heapsec * 512, v.at(v.bmc), v.at(v.upc), v.at(v.rootc)))

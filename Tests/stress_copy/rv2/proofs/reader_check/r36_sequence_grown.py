@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # A picture sequence (all pictures have the same size, several a second) is copied while it is still being rendered or before more of it is
 # put there.  Later the rest is there, the person throws the first pictures away and numbers the others anew.  Copied again.
 # The dates are left as the program that writes the pictures makes them (nothing is set by this test).

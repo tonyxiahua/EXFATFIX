@@ -1,8 +1,9 @@
 # h.py - what the minimal scripts here share (loaded with exec; python3 -I).  Uses R/exfat-doctor with its real constants and waiting times.
 # Writes only below my scratch folder S/rv2_machine/min.  EXE=path in the environment takes another binary.
+import os as _os_env; _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import ctypes, json, os, random, subprocess, sys, time
-R = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/review2'
-S = '/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_rv2/machine_check/min'
+R = (_EXFAT_STRESS_OLD + '/review2')
+S = (_EXFAT_TEST_SCRATCH + '/me_rv2/machine_check/min')
 EXE = os.environ.get('EXE') or R + '/exfat-doctor'
 LIB = R + '/machine/libfy.dylib'          # the fault library (fx.c) with two things more: rename_np, and a source that calls itself exFAT
 _c = ctypes.CDLL(None, use_errno=True)

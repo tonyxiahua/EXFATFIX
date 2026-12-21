@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader/c.py')).read())
 for base, fs in ((SCR, 'APFS'), (None, 'HFS+')):
     W = newdir('r12b', base); src, dst, log = W + '/src', W + '/dst', W + '/log'
     put(src, 'Job/edit.prproj', b'project ' * 400); put(src, 'Job/film.mov', os.urandom(50000)); r = run(copy_args(src, dst, log)); print(fs, 'copy + verify:', brief(r)); time.sleep(1.2)

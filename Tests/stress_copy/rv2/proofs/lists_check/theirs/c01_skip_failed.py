@@ -1,5 +1,6 @@
 # A file / a folder / something in the Trash cannot be read.  The person then says: leave it out (--skip, or "废纸篓: 不拷" in the app = --no-trash).  Does the copy come to a good end?
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 d = newdir('c01', SCR)
 def show(t, r, log):
     print('  %-34s rc %s  problems %s' % (t, r.rc, [p for p in probs(log) if p[0] != 'same_disk']))

@@ -1,8 +1,8 @@
 #!/bin/zsh
 # sweeps.sh BINARY OUTDIR : all sweeps one after the other, worlds on the disk in memory
 export EXE_UNDER_TEST=$1; O=$2
-export CASE_BASE=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_ram/w
-B=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/sweep
+export CASE_BASE=${EXFAT_TEST_SCRATCH:?}/me_ram/w
+B=${EXFAT_STRESS_HOME:?}/t_cases/sweep
 mkdir -p $O $CASE_BASE/sweep $CASE_BASE/new; cd /
 shift 2
 for j in "$@"; do

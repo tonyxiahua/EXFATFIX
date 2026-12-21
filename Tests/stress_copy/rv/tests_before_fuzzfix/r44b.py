@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/tests/r44.py').read().split("say('verify of a list")[0].replace("place('r44')", "place('r44b')"))
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/tests/r44.py')).read().split("say('verify of a list")[0].replace("place('r44')", "place('r44b')"))
 # copy: one progress event per second in real life; here the tool's clock runs fast, so that 20 000 files give about 20 000 events
 src = W + '/src'
 for i in range(20_000): wr(src + '/d%02d/f%05d.txt' % (i % 40, i), b'%d' % i, None)

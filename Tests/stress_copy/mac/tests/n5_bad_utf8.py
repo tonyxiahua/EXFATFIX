@@ -1,5 +1,6 @@
 # A source disk that shows names which are not proper UTF-8 (as a driver does for a UTF-16 name with half of an emoji in it): copied to HFS+ and APFS
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 t = 1760000000
 table = {"n01.mov": b"cut emoji \xed\xa0\xbd.mov", "n02.mov": b"latin \xe9t\xe9.mov", "n03.mov": b"latin \xe8t\xe8.mov", "n04.mov": b"good.mov", "dir05": b"folder \xff", "n06.mov": b"\xff\xfe.mov", "n07.mov": b"\xfe\xff.mov", "link08": b"link \xff", "n09.mov": b"x\xed\xa0\xbdtail and a tab\t.mov"}

@@ -1,5 +1,6 @@
 # the source's trash cannot be opened (the normal state for a program without full disk access); a copy begun with an older version, then 1.2.2 goes on
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 d = newdir('w02s', SCR)
 NT = ['--no-trash']
 MK = {'1.2.1': lambda s, t, l, m: old(s, t, l, more=m), '1.2.2': lambda s, t, l, m: new(s, t, l, more=m)}

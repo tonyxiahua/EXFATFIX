@@ -1,7 +1,8 @@
 # a copy made before the check holds another file's data (OVERWRITTEN_IN_COPY, exit 1); then the Mac does not show that path any more
 # (its folder was renamed, or the damaged folder shows less today).  The wrong copy still lies there: is it still said?
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
-src_txt = open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/j01_report.py').read()
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
+src_txt = open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/j01_report.py')).read()
 exec(src_txt[src_txt.index("UUID ="):src_txt.index("k = 0\n")])
 d = newdir('own10', SCR)
 w = newdir('w', d); s = w + '/src'; tree_(s)

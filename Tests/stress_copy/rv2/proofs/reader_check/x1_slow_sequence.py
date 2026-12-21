@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # C2, my own: the same renumbering as in r31 A, but the pictures were made 3 seconds apart (a slow renderer, a time lapse), so that their
 # creation dates tell them apart.  What does the program do with the old copies today?  (and with the fix, for fast ones)
 # os.utime to an earlier date moves the creation date back, too (APFS and HFS+ do that).

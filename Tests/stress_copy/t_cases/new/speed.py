@@ -1,5 +1,6 @@
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import os, time
-for base in ('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/new', '/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_cases'):
+for base in ((_EXFAT_STRESS_HOME + '/t_cases/new'), (_EXFAT_TEST_SCRATCH + '/me_cases')):
     p = base + '/speedtest.bin'
     b = os.urandom(1 << 20)
     t = time.time()

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read()); exec(open(C + '/vol.py').read())
 # R11-R14: copy with the report of the check. The source is a folder on the Rescue disk that shows what the Mac shows; the report of the image gets that volume's UUID and the folder's path in front.
 rnd = random.Random(111); CS = 256 << 10
 def Big(W, n): v = Vol('%s/%s.img' % (W, n), size=2 ** 44 + (64 << 30), cs=CS); v.free = 400; return v

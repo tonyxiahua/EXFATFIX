@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # M5, my own: the file that is there already with the right content is read-only (a Finder copy of a read-only file); the source has attributes.
 for base, fs in ((SCR, 'APFS'), (None, 'HFS+')):
     W = newdir('x10', base); R = random.Random(10); src, dst, log = W + '/disk', W + '/copy', W + '/log'; d = R.randbytes(50000)

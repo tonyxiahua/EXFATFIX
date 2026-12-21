@@ -1,5 +1,6 @@
 # Compares what the file system takes for one name (n1_*.pairs) with the copier's nameKey (the sources of 1.2.2 plus a probe command, audit2/macos/pkg)
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 P = HFS + "/pkg/.build/release/exfat-doctor"
 def probe(d, lines):

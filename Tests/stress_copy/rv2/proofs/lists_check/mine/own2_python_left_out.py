@@ -1,6 +1,7 @@
 # what the newer Python copier does when the person leaves something out later (--skip-path): the model named for the cure of M1
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
-VER = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/python/verify_copy.py'
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
+VER = (_EXFAT_STRESS_OLD + '/fix2/python/verify_copy.py')
 d = newdir('own2', SCR)
 def blob(seed, n=60_000): return bytes(random.Random(seed).randrange(256) for _ in range(1000)) * (n // 1000)
 def vfy(t, l):

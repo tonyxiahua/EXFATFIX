@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # the date of a file / of a folder cannot be set at one moment (EIO once); then the same command again without any fault
 W = newdir('n39', SCR + '/new'); src, dst, log = W + '/src', W + '/dst', W + '/log'; P = lambda: [p for p in problems(log) if p[0] != 'same_disk']
 for i in range(3): put(src, 'Reel/clip%d.mov' % i, b'%d' % i * 5000, 1_500_000_000 + i)

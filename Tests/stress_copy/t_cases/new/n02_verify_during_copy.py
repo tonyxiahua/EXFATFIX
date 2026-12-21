@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # C2: "verify" is started while the copy is still going on, and ends after it.  Is what it says true?
 W = newdir('n02'); R = random.Random(2); src, dst, log = W + '/src', W + '/dst', W + '/log'
 for i in range(40): put(src, 'Reel/clip%02d.mov' % i, R.randbytes(200_000 + i))

@@ -1,5 +1,6 @@
 # --report: what the check of a disk found, in many shapes
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 only = sys.argv[1:]
 d = newdir('j01', SCR)
 UUID = '2C47B78B-E961-4309-B6F5-A5439E2683A8'

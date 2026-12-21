@@ -1,7 +1,8 @@
 # Other places where a read error on the disk of the copy is met.
 # (a) fill(): the source gives other parts at the second try; what the first try saved is taken from the old copy - and that gives one error just then
 # (b) redress(): a whole copy whose first block cannot be read any more; the person gives the clip a tag on the source (Mac format) - and other clips wait
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 which = sys.argv[1:] or 'ab'
 if 'a' in which:
     for hit in (None, 1, 2, 3):

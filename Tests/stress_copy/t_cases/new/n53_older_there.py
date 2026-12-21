@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # n53: what could not be copied this time, and a copy from before lies there: the list of problems says so.  And not if it is not there, or the person's.
 W = newdir('n53'); src, dst, log = W + '/src', W + '/dst', W + '/log'; roots = dict(src=src, dst=dst, log=log); old = time.time() - 86400
 for i in range(8): put(src, 'R/c%d.mov' % i, os.urandom(5000), mtime=1_700_000_000 + i)

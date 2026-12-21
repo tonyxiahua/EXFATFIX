@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # The source is itself a copy made by this program: it has the folder 原盘废纸篓里的文件, and a Trash of its own.  The same name in both, other sizes.
 def P(log): return [p for p in problems(log) if p[0] != 'same_disk']
 W = newdir('n36b', SCR + '/new'); src, dst, log = W + '/src', W + '/dst', W + '/log'

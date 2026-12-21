@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # A film of 90 MB of which only the first 8 MB can be read.  The design: after 64 MiB in a row without one readable byte the file is given up (FAILED_READ).
 W = newdir('r38'); R = random.Random(38); src, dst, log = W + '/src', W + '/dst', W + '/log'
 put(src, 'film.mov', R.randbytes(90 * MB)); put(src, 'ok.txt', b'fine')

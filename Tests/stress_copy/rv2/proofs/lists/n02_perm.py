@@ -1,5 +1,6 @@
 # no permission: files, folders that can only be listed / only be entered, destination or lists not writable; destination path longer than the source's
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists/lib.py')).read())
 d = newdir('n02', SCR)
 def build(s):
     for n in ('ok/a.txt', 'ok/b.txt', 'x only/in.txt', 'r only/in1.txt', 'r only/in2.txt', 'r only/sub/in3.txt', 'nothing/in.txt', 'file0.txt', 'exec only.sh', 'wo.txt'): put(s, n, n.encode() * 10)

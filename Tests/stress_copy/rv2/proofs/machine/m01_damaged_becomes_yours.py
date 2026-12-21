@@ -2,7 +2,8 @@
 # reading fails once - the disk of the copy is pulled out or goes away for a moment, or gives one error - the copy is called "yours"
 # (changed by the person), the damage is forgotten, and from then on copy and verify say 0.
 #   cd / && /usr/bin/python3 -I m01_damaged_becomes_yours.py
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine/h.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine/h.py')).read())
 BAD = 'op=pread,root=src,ends=/src/DCIM/clip.mov,from=100000,to=104096,err=5'      # a bad sector on the source, for ever
 
 

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # C11: two copies at the same time into one destination, each with its own log folder (two cards into one folder)
 def scen(name, size, delay, gap, same=False, verify=False):
     W = newdir('n11'); R = random.Random(11); s1, s2, dst = W + '/card1', W + '/card2', W + '/dst'

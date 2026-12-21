@@ -1,6 +1,7 @@
 # k.py - my own helpers on top of the reviewer's h.py (python3 -I, loaded with exec).  Writes only below my scratch folder, or below R/machine_check/big
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
 import os
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/theirs/h.py').read())
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/theirs/h.py')).read())
 if os.environ.get('MC_BASE'): S = os.environ['MC_BASE']; os.makedirs(S, exist_ok=True)
 import hashlib, signal, stat
 

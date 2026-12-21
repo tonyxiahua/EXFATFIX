@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # As r27, with a whole folder: after trouble with the disk the person puts the folder "Day 1" back from another backup (cp -Rp / ditto / Finder keep the dates).
 # In the old one 3 of 6 films had gone bad without a word.  How many are right in the copy after the disk has been copied again?  And: what the app would say.
 W = newdir('r40', SCR); R = random.Random(40); src, dst, log = W + '/disk', W + '/copy', W + '/log'; other = W + '/another backup'

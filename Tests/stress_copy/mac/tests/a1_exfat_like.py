@@ -1,5 +1,6 @@
 # A source that says it is exFAT (statfs faked; the files lie on HFS+): "._" files beside the files, as macOS keeps attributes there; dates that move with the time zone
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 import struct
 which = sys.argv[1:]; t = 1760000000

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/sweep/s.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/sweep/s.py')).read())
 # every single call on the destination fails once, with every kind of error
 S = world(False); N = 240
 for e in (EIO, EINTR, EAGAIN, ETIMEDOUT, ENOENT, EACCES, EPERM, EINVAL, ENOSPC, EEXIST, 45):

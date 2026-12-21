@@ -8,6 +8,7 @@ disk out by force while it copies: in the middle of a large file, again later, a
 disk of the same name in its place for a while.  Then compares every file with what was written to the image.
 Only images that this script made are detached (checked by the path of the image file).
 """
+import os as _os_env; _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md")
 import os, sys, hashlib, random, subprocess, plistlib, time, json, threading
 WORK, IMGS, FS = sys.argv[1:4]; CMD = sys.argv[sys.argv.index("--") + 1:]
 if os.path.exists(WORK): sys.exit("WORKDIR must be new")
@@ -53,7 +54,7 @@ def fill(image, wrong):
     detach(image)
 fill(other, True); fill(img, False); src = attach(img); say(f"{FS}: {src}, {len(want)} files"); assert src == f"/Volumes/{NAME}", src
 dst, logd = WORK + "/dst", WORK + "/log"; os.makedirs(logd); cmd = [c.format(src=src, dst=dst, log=logd) for c in CMD]; out = open(WORK + "/output.txt", "wb"); env = dict(os.environ)
-if os.environ.get("DELAY"): env.update(DYLD_INSERT_LIBRARIES="/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/audit2/cases/fault/libfx.dylib", FX_ROOTS="src=" + src, FX="op=pread,root=src,err=0,delay=" + os.environ["DELAY"] + ";op=open,root=src,err=0,delay=4")
+if os.environ.get("DELAY"): env.update(DYLD_INSERT_LIBRARIES=(_EXFAT_STRESS_OLD + "/audit2/cases/fault/libfx.dylib"), FX_ROOTS="src=" + src, FX="op=pread,root=src,err=0,delay=" + os.environ["DELAY"] + ";op=open,root=src,err=0,delay=4")
 pr = subprocess.Popen(cmd, stdout=out, stderr=subprocess.STDOUT, env=env)
 
 

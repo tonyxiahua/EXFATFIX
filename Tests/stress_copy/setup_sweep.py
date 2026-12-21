@@ -1,5 +1,6 @@
+import os as _os_env; _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md")
 import os,glob,re
-T='/Volumes/Rescue/_rescue_work/logs/copier_fix_1211'
+T=(_EXFAT_STRESS_OLD)
 A=T+'/audit2/cases/sweep'; B=T+'/fix2/mine/t_cases/sweep'
 os.makedirs(B,exist_ok=True)
 def conv(t):

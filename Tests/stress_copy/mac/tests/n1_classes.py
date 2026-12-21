@@ -1,6 +1,7 @@
 # Which single code points does a file system treat as the same name, refuse, or change?  One file "x<c>y" is created per code point (O_EXCL);
 # EEXIST means: the same name as an earlier one.
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 import collections
 def run(fs, top):

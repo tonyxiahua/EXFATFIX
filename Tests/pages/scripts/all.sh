@@ -14,7 +14,7 @@ B=${SCRATCH:-${${TMPDIR:-/private/tmp}%/}/exfatdoctor_tests}/pages
 O=$1; shift
 mkdir -p $O/bin; cd /
 if [[ -z $NOBUILD ]]; then
-  zsh $D/build.sh ${PKG:=/Volumes/Rescue/_rescue_work/ExFATDoctor} $B > $O/build.txt 2>&1
+  zsh $D/build.sh ${PKG:=${EXFAT_REPO:-${D:h:h:h}}} $B > $O/build.txt 2>&1
   grep -q "^Build complete" $O/build.txt || { cat $O/build.txt; exit 1 }
   grep -E "warning|error" $O/build.txt | grep -v deprecated
   # (the next build must not disturb this run)

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read())
 src = open(C + '/tests/r05.py').read().replace("place('r05', True)", "place('r33big', True)").replace("Vol(W + '/a.img'", "Big(W + '/a.img'")
 import re
 src = re.sub(r"Vol\(W \+ '/([a-g])\.img'", r"Big(W + '/\1.img'", src).replace('CS = 32768', 'CS = 1 << 20').replace("rnd = random.Random(105)", "rnd = random.Random(105)\ndef Big(p, **k): return Vol(p, size=2 ** 44 + (8 << 30), cs=1 << 20, **k)")

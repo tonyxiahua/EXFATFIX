@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # The disk of the copy does not give the tags of a copy at one moment (each getxattr on the copy in turn: once, twice, or every one from there on).
 # That is not the same as "there are none": the tag of the source has to be on the new copy, a tag that the person has given to the copy has to be
 # somewhere (on the new copy, or on the old one under its other name), and what is missing is said for as long as it is so.

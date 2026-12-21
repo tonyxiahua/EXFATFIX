@@ -1,5 +1,6 @@
 # Stop while the program is still being set up (Copier.init): the forced end after 15 s (endSoonAfterStop) is only arranged afterwards.
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 def play(name, rule, what='copy'):
     c = Case(name); c.put('DCIM/clip.mov', data(1, 5000))
     if what == 'verify': c.run('copy', quiet=True)

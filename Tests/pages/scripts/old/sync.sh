@@ -3,8 +3,8 @@
 #   new: F/pkg, or the package in the folder PKG if that is set, with the adapter New.swift
 #   before: the app as it was when it was read for the second time (pages/before_review/pkg), with Before.swift
 #   old: F/orig, the app before all of these changes, with Old.swift; it does not know the scenarios of Second.swift
-F=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/app
-B=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/pages_mine
+F=${EXFAT_STRESS_HOME:?}/app
+B=${EXFAT_TEST_SCRATCH:?}/pages_mine
 W=${1:-new}
 typeset -a A
 case $W in

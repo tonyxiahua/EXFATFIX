@@ -1,7 +1,8 @@
 # makes and detaches small RAM volumes for the tests, mounted only inside my scratch folder (nobrowse).
 # usage: vols.py make NAME FS MB | vols.py detach NAME | vols.py list
+import os as _os_env; _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import json, os, plistlib, subprocess, sys
-S = '/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_machine'
+S = (_EXFAT_TEST_SCRATCH + '/me_machine')
 REG = S + '/volumes.json'
 def sh(*a, ok=True):
     r = subprocess.run(a, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

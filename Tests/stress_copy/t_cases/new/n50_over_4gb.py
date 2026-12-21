@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # A film of 4.6 GB (offsets beyond 32 bits): kill -9 beyond the 4 GiB border, a bad place beyond it, resume, compare.
 W = newdir('n50'); src, dst, log = W + '/src', W + '/dst', W + '/log'; os.makedirs(src); size = 4_600_000_123
 block = random.Random(50).randbytes(MB); h = hashlib.sha256(); t = time.time()

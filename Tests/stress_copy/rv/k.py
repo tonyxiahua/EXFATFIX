@@ -1,8 +1,9 @@
 # my own helpers (second opinion); loaded with exec
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md")
 import hashlib, json, os, random, shutil, signal, struct, subprocess, sys, time, threading
-C = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv'
-S = '/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_rv'
-EXE = os.environ.get('EXE', '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/snap2/exfat-doctor')
+C = (_EXFAT_STRESS_HOME + '/rv')
+S = (_EXFAT_TEST_SCRATCH + '/me_rv')
+EXE = os.environ.get('EXE', (_EXFAT_STRESS_OLD + '/snap2/exfat-doctor'))
 LIB = C + '/lib/libinj.dylib'
 
 def place(name, apfs=False):

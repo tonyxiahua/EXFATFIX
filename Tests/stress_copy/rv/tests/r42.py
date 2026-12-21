@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read()); exec(open(C + '/vol.py').read())
 W = place('r42', True); rnd = random.Random(142); N = [0]
 def img(f, **k): N[0] += 1; v = Vol('%s/%d.img' % (W, N[0]), **k); v.root(v.file('good.mov', rnd.randbytes(50_000))); f(v); p = v.done(); return p
 def poke(p, off, b):

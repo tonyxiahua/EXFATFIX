@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # A large file with the permissions r--r--r-- on an APFS/HFS+ source.  A part of the disk was copied with Finder before, so the same file lies in the destination already:
 # the copier reads the file, gives the temporary file its permissions, then compares it with the one that is there.  The person presses stop in that moment.
 P = lambda log: [p for p in problems(log) if p[0] != 'same_disk']

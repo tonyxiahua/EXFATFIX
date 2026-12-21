@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read()); exec(open(C + '/vol.py').read())
 rnd = random.Random(7); W = place('z3', True)
 v = Vol(W + '/big.img', size=17660000000000 // 262144 * 262144, cs=262144); T = {}
 # a folder at the front, then one file at the front and one far behind (its content lies beyond the cut)

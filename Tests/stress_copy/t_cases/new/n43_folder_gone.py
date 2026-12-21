@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # The source is a folder on the disk.  The disk drops out and comes back, but the folder is no longer there (renamed, or lost by the repair that macOS runs on a disk that was pulled out).
 W = newdir('n43', SCR + '/new'); src, dst, log = W + '/disk/Project', W + '/dst', W + '/log'
 for i in range(30): put(src, 'c%02d.mov' % i, b'%d' % i * 500)

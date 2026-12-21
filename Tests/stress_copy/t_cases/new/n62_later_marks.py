@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # A file is copied whole.  Later it gets a tag, a comment, is hidden, locked, gets other permissions - and by then it cannot be read to its end
 # any more (or not at all, or from a certain place on).  The good copy stays, and what was given to the file later comes along.
 # At the run after that there is nothing to do, and what the person has given to the copy stays as well.

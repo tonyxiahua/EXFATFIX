@@ -1,5 +1,6 @@
 # A folder with 100 000 entries (and names that collide in it), three runs, verify
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 import resource
 N = int(sys.argv[1]); t = 1760000000; S = newdir("k1_src", APFS + "/mnt/apfscs"); W = newdir("k1_many"); D, LG = W + "/dst", W + "/log"; big = S + "/one folder"; os.makedirs(big); d = os.open(big, os.O_RDONLY); t0 = time.time()

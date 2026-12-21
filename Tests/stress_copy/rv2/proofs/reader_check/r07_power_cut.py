@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # What a power cut (or the destination disk being pulled out) leaves.  The destination is an HFS+/APFS disk image in the scratch folder; the image file is cloned
 # in the middle of the copy: that is what the disk holds at that moment, without what macOS still has in memory.  Then the clone is mounted and the same copy is started again.
 FS = sys.argv[1] if len(sys.argv) > 1 else 'HFS+J'; N = int(sys.argv[2]) if len(sys.argv) > 2 else 1500; CUTS = [float(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 else [10, 20, 29, 31, 33, 36, 40]

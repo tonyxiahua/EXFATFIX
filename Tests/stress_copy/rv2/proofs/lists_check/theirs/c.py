@@ -1,12 +1,13 @@
 # helpers for the tests of exfat-doctor 1.2.2 (loaded with exec, python runs with -I).  Writes only below BASE and SCR.
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md"); _EXFAT_STRESS_OLD = _os_env.environ.get("EXFAT_STRESS_OLD") or _os_env.sys.exit("set EXFAT_STRESS_OLD first, see Tests/README.md"); _EXFAT_TEST_SCRATCH = _os_env.environ.get("EXFAT_TEST_SCRATCH") or _os_env.sys.exit("set EXFAT_TEST_SCRATCH first, see Tests/README.md"); _EXFAT_WORK = _os_env.environ.get("EXFAT_WORK") or _os_env.sys.exit("set EXFAT_WORK first, see Tests/README.md")
 import ctypes, hashlib, json, os, random, shutil, signal, stat, subprocess, sys, threading, time
-BASE = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/t'
-SCR = '/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad/me_rv2/lists_check'
-EXE = os.environ.get('EXE_UNDER_TEST', '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/review2/exfat-doctor')
-OLD = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/review2/exfat-doctor-121'
-PY1 = '/Volumes/Rescue/_rescue_work/tools/rescue_copy.py'
-PY2 = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/python/rescue_copy.py'
-LIB = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/audit2/cases/fault/libfx.dylib'
+BASE = (_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/t')
+SCR = (_EXFAT_TEST_SCRATCH + '/me_rv2/lists_check')
+EXE = os.environ.get('EXE_UNDER_TEST', (_EXFAT_STRESS_OLD + '/review2/exfat-doctor'))
+OLD = (_EXFAT_STRESS_OLD + '/review2/exfat-doctor-121')
+PY1 = (_EXFAT_WORK + '/tools/rescue_copy.py')
+PY2 = (_EXFAT_STRESS_OLD + '/fix2/python/rescue_copy.py')
+LIB = (_EXFAT_STRESS_OLD + '/audit2/cases/fault/libfx.dylib')
 MB = 1 << 20
 EPERM, ENOENT, EINTR, EIO, ENXIO, EBADF, EACCES, EEXIST, ENODEV, ENOTDIR, EINVAL, EFBIG, ENOSPC, EROFS, EAGAIN, ETIMEDOUT, EDQUOT, ESTALE, ENOTCONN, ENOMEM = 1, 2, 4, 5, 6, 9, 13, 17, 19, 20, 22, 27, 28, 30, 35, 60, 69, 70, 57, 12
 

@@ -711,7 +711,7 @@ import ExFATCore
 /// A finished and checked copy that version 1.2.1 made of the disk as it is now.
 @MainActor func copiedBefore(_ to: String, _ name: String = "BASE") {
     _ = folder(to)
-    let r = sh("/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/review2/exfat-doctor-121",
+    let r = sh(ProcessInfo.processInfo.environment["EXFAT_OLD_121"] ?? "/nonexistent/exfat-doctor-1.2.1",
                ["copy", mountPoint(name), to + "/" + name, "--log", to + "/" + name + "_拷贝记录", "--verify"])
     precondition(r.0 == 0, r.1)
 }

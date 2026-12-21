@@ -1,5 +1,6 @@
 # source/place/result/check/verified/state files missing, empty, cut, from another copy, from a later version.  Copy goes on; also verify alone before that.
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 only = sys.argv[1:]
 d = newdir('d02', SCR)
 src = d + '/src'

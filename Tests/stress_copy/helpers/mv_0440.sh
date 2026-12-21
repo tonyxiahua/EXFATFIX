@@ -1,6 +1,6 @@
 #!/bin/zsh
 # moves my own old test folders from the internal disk to Rescue (checked copy, then away here); files with holes stay for pack_sparse.py
-cd /; M=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine; S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad; D=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/scratch_moved/night_1212
+cd /; M=${EXFAT_STRESS_HOME:?}; S=${EXFAT_TEST_SCRATCH:?}; D=${EXFAT_STRESS_OLD:?}/scratch_moved/night_1212
 for n in me_rv2_old crash ed_18_tests p35_try_old1 p35_try_old2 p35_try_old3 p35_try_old4; do
   [[ -d $S/$n ]] || continue
   chflags -R nouchg $S/$n; chmod -R u+rwX $S/$n; chgrp -R staff $S/$n

@@ -1,5 +1,6 @@
 # --skip in all spellings, unknown options, options without a value, twice, in odd places
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 d = newdir('g01', SCR)
 src = d + '/src'
 for r_ in ('a/keep.txt', 'a/Skip me.txt', 'skip dir/x.txt', 'skip dir/deep/y.txt', 'b/skip dir/z.txt', 'café/é.txt', 'q:r.txt', 'c/[1].txt', 'c/1.txt', '-dash/x', '--ddash/x', 'tail. /x', ' lead/x'): put(src, r_, r_.encode())

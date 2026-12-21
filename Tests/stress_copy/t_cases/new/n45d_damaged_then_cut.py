@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # run 1: one bad spot, the copy of the film is complete but for 4 KiB (DAMAGED, code 1).  The disk is "repaired": the film is cut behind its first third, date unchanged.  Run 2?
 P = lambda: [p for p in problems(log) if p[0] != 'same_disk']
 W = newdir('n45d', SCR + '/new'); R = random.Random(48); src, dst, log = W + '/src', W + '/dst', W + '/log'; film = R.randbytes(300_000); put(src, 'Reel/film.mov', film); roots = dict(src=src, dst=dst, log=log)

@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read())
 rnd = random.Random(13); W = place('z7'); src, dst, log = W + '/src', W + '/dst', W + '/log'
 for i in range(20): wr(src + '/D/f%02d.mov' % i, rnd.randbytes(5000))
 wr(src + '/t.txt', b't')

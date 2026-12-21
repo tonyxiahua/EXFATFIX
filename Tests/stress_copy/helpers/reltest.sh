@@ -1,7 +1,7 @@
 #!/bin/zsh
 # release-build test run: CLI from inside the packaged app, test image /dev/rdisk15 (verified: T16 disk image, not mounted)
-S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad; T=$S/timg
-P=/Volumes/Rescue/_rescue_work/ExFATDoctor
+S=${EXFAT_TEST_SCRATCH:?}; T=$S/timg
+P=${EXFAT_REPO:?}
 CLI="$P/dist/exFAT硬盘医生.app/Contents/MacOS/exfat-doctor"
 R=$S/reltest_$(date +%H%M%S); mkdir -p $R; cd /
 echo "== results in $R"

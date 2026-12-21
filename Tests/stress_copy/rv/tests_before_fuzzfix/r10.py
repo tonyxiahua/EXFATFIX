@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read()); exec(open(C + '/vol.py').read())
 # R10: what is written to the disk that is being rescued before (or without) a refusal
 W = place('r10', True); rnd = random.Random(110); v = Vol(W + '/disk.img'); v.root(v.file('a.mov', rnd.randbytes(50_000))); img = v.done()
 M = '/Volumes/RC10SIM'; assert not os.path.exists(M)

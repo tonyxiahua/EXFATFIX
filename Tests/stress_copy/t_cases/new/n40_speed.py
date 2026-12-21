@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # the other speeds: does the copy end, is it complete, does a stop work in a pause; an outage in a pause
 R = random.Random(40)
 for speed, what in (('duty', 'whole copy'), ('duty', 'stop after 6 s'), ('auto', 'stop after 6 s'), ('duty', 'disk away from 6 s to 10 s')):

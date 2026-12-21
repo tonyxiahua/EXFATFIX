@@ -1,5 +1,6 @@
 # The same name twice in one folder of an exFAT disk: what do check, copy + extract say?  (image file of the tool's own self-test, cloned; never attached)
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 import struct
 from lib import *
 SRC = APFS + "/self/1_硬盘/测试盘_16TiB.img"; IMG = APFS + "/img/double_%d.img" % (time.time_ns() // 1000000)

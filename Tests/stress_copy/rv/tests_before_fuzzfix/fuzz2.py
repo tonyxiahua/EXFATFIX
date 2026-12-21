@@ -1,5 +1,6 @@
 # random damage to small exFAT images; looks for crashes and hangs of check and extract (nothing is mounted)
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read()); exec(open(C + '/vol.py').read())
 import concurrent.futures as cf
 EXES = os.environ['EXES'].split(':'); N = int(os.environ.get('N', '300')); SEED = int(os.environ.get('SEED', '1')); W = C + '/fuzz/' + time.strftime('%H%M%S') + '_%d' % SEED; os.makedirs(W)
 rnd = random.Random(99); v = Vol(W + '/base.img', size=4 << 20, cs=4096, rootclusters=2); truth = {}; sets = []

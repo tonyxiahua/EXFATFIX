@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # What happens to a file that is put back on the source and is the same (a control for the cure of r27: a new number alone must not give an alarm), and
 # the good film that is put back when the list says DAMAGED (the disk said so then): is that one taken?
 LIB = BASE + '/lib/libfx2.dylib'

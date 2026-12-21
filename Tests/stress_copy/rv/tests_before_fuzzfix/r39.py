@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv/k.py').read()); exec(open(C + '/vol.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv/k.py')).read()); exec(open(C + '/vol.py').read())
 # R39, R40, R41, R52, R56, R58 on sparse images of 16 TiB + 64 GiB
 W = place('r39', True); rnd = random.Random(139); CS = 256 << 10
 def Big(n, **k): return Vol('%s/%s.img' % (W, n), size=2 ** 44 + (64 << 30), cs=CS, **k)

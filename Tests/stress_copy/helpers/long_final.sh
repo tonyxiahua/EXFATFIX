@@ -2,7 +2,7 @@
 # long_final.sh BINARY OUTDIR LANE : the long tests with the final version, one after the other.  LANE: images (real disk images, pulled out or cut off) or plain
 cd /
 E=$1; O=$2; mkdir -p $O
-T=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211; M=$T/fix2/mine; S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad; R=$T/audit2/review/tests
+T=${EXFAT_STRESS_OLD:?}; M=$T/fix2/mine; S=${EXFAT_TEST_SCRATCH:?}; R=$T/audit2/review/tests
 export EXE_UNDER_TEST=$E EXE=$E
 one() {   # NAME LIMIT SCRIPT [args…]
   local n=$1 l=$2; shift 2; local t=$SECONDS

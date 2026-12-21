@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # C25: 5 MiB unreadable at the start of a piece of 8 MiB, the other 3 MiB can be read
 W = newdir('n32', SCR + '/new'); R = random.Random(32); src, dst, log = W + '/src', W + '/dst', W + '/log'; film = R.randbytes(24 * MB); put(src, 'film.mov', film)
 roots = dict(src=src, dst=dst, log=log)

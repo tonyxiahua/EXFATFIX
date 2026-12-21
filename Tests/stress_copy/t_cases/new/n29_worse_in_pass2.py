@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # A dying disk: in the first pass 4 KiB of a large file cannot be read; when the file's turn comes again at the end, much more of that place is unreadable.
 # What of the bytes that had been read in the first pass is in the copy?
 W = newdir('n29'); R = random.Random(29); src, dst, log = W + '/src', W + '/dst', W + '/log'; film = R.randbytes(40 * MB); put(src, 'film.mov', film); put(src, 'other.mov', R.randbytes(1000))

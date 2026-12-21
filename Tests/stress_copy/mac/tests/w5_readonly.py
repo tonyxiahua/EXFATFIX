@@ -1,5 +1,6 @@
 # Does verify read from the disk when the copy's disk is mounted read-only?  With controls: is it the file system's memory or the image driver's?
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 def sh(*a): return subprocess.run(a, capture_output=True, text=True)
 rnd = random.Random(); t = 1760000000; N = 700_000

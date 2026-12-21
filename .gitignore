@@ -2,3 +2,5 @@
 dist/
 .DS_Store
 *.exfatdoctor_partial
+Tests/pages/scripts/vm.dylib
+Tests/pages/runs/

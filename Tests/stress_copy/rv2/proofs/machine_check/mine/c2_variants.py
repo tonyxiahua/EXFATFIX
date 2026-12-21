@@ -1,6 +1,7 @@
 # C2 in other circumstances.  (a) three frames deleted, (b) all frames that were copied are deleted and the rest is numbered from 1, (c) the same play when the
 # first copy had gone through (the case that the design handles), (d) Stop instead of kill, (e) what version 1.2.1 writes as number, (f) field recorder: tracks of one take
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/mine/k.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/mine/k.py')).read())
 def frames(c, n, t=1_700_000_000, per=24):
     for i in range(1, n + 1): c.put('seq/f%04d.dng' % i, data(i, 6000), t + i // per)
 def renumber(c, gone, n):

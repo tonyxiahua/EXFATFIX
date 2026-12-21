@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/sweep/s.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/sweep/s.py')).read())
 # everything at random: runs with read errors, short reads, outages (one or two), errors on the destination and on the log disk, kill -9, SIGTERM - one after the other in the same folders; at the end one clean run.
 # After every run: rc 0 only if the copy is the same as the source; what was in DEST before is still there somewhere.  argv: trials seed par
 TRIALS, SEED, PAR = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]); S = world(True); lock = threading.Lock(); tot = dict(runs=0, rc={}, bad=0)

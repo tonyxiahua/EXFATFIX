@@ -1,5 +1,6 @@
 # Random pairs of names from awkward characters: does the file system take them for one name, and does the copier think the same?
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac"); sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac/tests")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac")); sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac/tests"))
 from lib import *
 from n2_key import probe
 rnd = random.Random(int(sys.argv[1])); N = int(sys.argv[2])

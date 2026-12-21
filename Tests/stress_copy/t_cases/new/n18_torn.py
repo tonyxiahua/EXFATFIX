@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # C18: the log disk gets full in the middle of a line of the manifest, inside the path in the copy; then there is room again
 for at in ('in the path in the copy', 'in the path on the source', 'in the checksum'):
     W = newdir('n18', SCR + '/new'); R = random.Random(18); src, dst, log = W + '/src', W + '/dst', W + '/log'

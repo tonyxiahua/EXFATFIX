@@ -1,10 +1,11 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # exFAT dates without a time zone move when the Mac's zone changes.  Here the clock goes back by one hour, and
 #   a.mov, big.mov: were saved again exactly one hour after the copy, with the same size: now size and modification date are those of the copy
 #   b.mov, large.mov: nothing was done to them, but only their creation date moves (the other one has a time zone): must be read once, not copied
 #   c.mov: both dates move: the same version
 import ctypes, struct
-LIB = '/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader/base/lib/libfx2.dylib'
+LIB = (_EXFAT_STRESS_HOME + '/rv2/proofs/reader/base/lib/libfx2.dylib')
 T = 1_700_000_000
 class AL(ctypes.Structure): _fields_ = [('n', ctypes.c_uint16), ('r', ctypes.c_uint16), ('c', ctypes.c_uint32), ('v', ctypes.c_uint32), ('d', ctypes.c_uint32), ('f', ctypes.c_uint32), ('k', ctypes.c_uint32)]
 def settimes(p, bt, mt):

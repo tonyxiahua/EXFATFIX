@@ -1,5 +1,6 @@
 # the record of a half-copied large file (T.partial/HASH.tsv), or the half file itself, damaged before 1.2.2 goes on
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 d = newdir('q03', BASE)
 A = os.urandom(MB) * 48
 w0 = newdir('w0', d); s = d + '/src'; put(s, 'big.mov', A); put(s, 'small.txt', b'x')

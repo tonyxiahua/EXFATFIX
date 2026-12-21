@@ -1,10 +1,11 @@
 #!/usr/bin/python3 -I
 """rehearse.py NEWDIR COPIER FOLDER... : real folders of the finished backup are copied (Expansion is only read) and compared with the
 checksums that were taken when the backup was made; and names, sizes, dates, marks and attributes with the source."""
+import os as _os_env; _EXFAT_REAL_BACKUP = _os_env.environ.get("EXFAT_REAL_BACKUP") or _os_env.sys.exit("set EXFAT_REAL_BACKUP first, see Tests/README.md"); _EXFAT_REAL_SOURCE = _os_env.environ.get("EXFAT_REAL_SOURCE") or _os_env.sys.exit("set EXFAT_REAL_SOURCE first, see Tests/README.md"); _EXFAT_WORK = _os_env.environ.get("EXFAT_WORK") or _os_env.sys.exit("set EXFAT_WORK first, see Tests/README.md")
 import sys, os, subprocess, time, json, hashlib, ctypes, collections
 new, exe = sys.argv[1:3]
-TOP, LIST = '/Volumes/Expansion/LaCie_18TB', '/Volumes/Rescue/_rescue_work/logs/lacie_copy/lacie_copy.manifest.tsv'
-assert not new.startswith('/Volumes/Expansion'); os.makedirs(new, exist_ok=bool(os.environ.get('COMPARE_ONLY')))
+TOP, LIST = (_EXFAT_REAL_SOURCE), (_EXFAT_WORK + '/logs/lacie_copy/lacie_copy.manifest.tsv')
+assert not new.startswith((_EXFAT_REAL_BACKUP)); os.makedirs(new, exist_ok=bool(os.environ.get('COMPARE_ONLY')))
 libc = ctypes.CDLL(None, use_errno=True)
 def attrs(p):
     b = os.fsencode(p); n = libc.listxattr(b, None, ctypes.c_size_t(0), 1)

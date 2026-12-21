@@ -1,5 +1,6 @@
 # The source changes while it is being copied: grows, shrinks, vanishes, is replaced, renamed, in the same second, with the date set back
-import sys; sys.path.insert(0, "/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/mac")
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+import sys; sys.path.insert(0, (_EXFAT_STRESS_HOME + "/mac"))
 from lib import *
 which = sys.argv[1:]; t = 1760000000; BIG = 40 << 20
 blk = lambda c, n: (c * 4096)[:4096] * (n // 4096) + (c * 4096)[:n % 4096]

@@ -1,6 +1,7 @@
 # Only reads two old lists of the same exFAT disk and prints counts (no names): does a file keep its number (inode) there from one day to the next?
+import os as _os_env; _EXFAT_WORK = _os_env.environ.get("EXFAT_WORK") or _os_env.sys.exit("set EXFAT_WORK first, see Tests/README.md")
 import zlib
-L = '/Volumes/Rescue/_rescue_work/logs/'
+L = (_EXFAT_WORK + '/logs/')
 def rows(p):
     with open(p, 'rb', buffering=8 << 20) as f:
         for l in f: yield l.rstrip(b'\n').split(b'\t')

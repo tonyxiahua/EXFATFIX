@@ -1,7 +1,8 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/t_cases/c.py').read())
+import os as _os_env; _EXFAT_REPO = _os_env.environ.get("EXFAT_REPO") or _os_env.sys.exit("set EXFAT_REPO first, see Tests/README.md"); _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/t_cases/c.py')).read())
 # v1: the two helpers of "修截断的视频" when the disk with the broken video fails in the middle, or the output disk is full
 import json, subprocess
-P = '/Volumes/Rescue/_rescue_work/ExFATDoctor/VideoTools/bin/'; V = sys.argv[1]
+P = (_EXFAT_REPO + '/VideoTools/bin/'); V = sys.argv[1]
 W = newdir('v1'); os.makedirs(W + '/in'); os.makedirs(W + '/out'); shutil.copy(V + '/参照.mp4', W + '/in/ref.mp4'); shutil.copy(V + '/断掉的.mp4', W + '/in/broken.mp4')
 n = os.path.getsize(W + '/in/broken.mp4'); roots = dict(src=W + '/in', dst=W + '/out', log=W + '/out')
 def go(tag, fx):

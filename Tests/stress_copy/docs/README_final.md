@@ -102,13 +102,13 @@ python3 Tests/fixtures/make_test_image.py score-extract out expected.json       
 
 **专家工具箱**：在项目文件夹里运行 `python3 -I -B Toolbox/scripts/rescue_paths.py`，列出当前设置、有风险的盘和找到的小程序；测试脚本见 `Toolbox/工具索引.md` 的“测试”一组。
 
-**把每一步都弄坏的测试**（改过拷贝、校验、体检、读出的代码之后要跑）：不在项目里，在 `/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/`，每个脚本开头有说明。`sweeps.sh`：让每一次读、列、写轮流出错；`machine/`：随机地改、拔、杀掉程序，再由另一个独立写的程序核对；`t_cases/new/`：一个个写好的场景；`outage/real_sw.py`：拷贝中途真的把磁盘映像拔掉；`outage/rehearse.py`：拿真实的文件夹拷一遍，和以前的校验值比；`app/pages/`：硬盘页四步的场景。
+**把每一步都弄坏的测试**（改过拷贝、校验、体检、读出的代码之后要跑）：不在项目里，在 `$EXFAT_STRESS_HOME/`，每个脚本开头有说明。`sweeps.sh`：让每一次读、列、写轮流出错；`machine/`：随机地改、拔、杀掉程序，再由另一个独立写的程序核对；`t_cases/new/`：一个个写好的场景；`outage/real_sw.py`：拷贝中途真的把磁盘映像拔掉；`outage/rehearse.py`：拿真实的文件夹拷一遍，和以前的校验值比；`app/pages/`：硬盘页四步的场景。
 
 **还没做的**：请人用真的坏盘把软件从头点到尾（输密码的窗口也在内）。用真实的 macOS exFAT 驱动在测试映像上复现（`--mode live`：装载映像，让 Mac 自己在 16 TiB 之后建文件夹，再体检）。做的时候不要接着别的大 exFAT 盘：所有 exFAT 盘用的是同一个系统进程。
 
-## 5. 抢救时写的脚本（`/Volumes/Rescue/_rescue_work/tools/`）
+## 5. 抢救时写的脚本（`$EXFAT_WORK/tools/`）
 
-这些是这次抢救现场写的 Python 脚本，开头写死了这次的路径（`/Volumes/Rescue`、`/Volumes/Expansion`、设备号、日志位置）。它们对原盘都是只读的；写东西的只写到另一块盘（镜像、日志、报告）。
+这些是这次抢救现场写的 Python 脚本，开头写死了这次的路径（`$EXFAT_WORK_VOLUME`、`$EXFAT_REAL_BACKUP`、设备号、日志位置）。它们对原盘都是只读的；写东西的只写到另一块盘（镜像、日志、报告）。
 
 **整理过、能用在别的盘上的副本在 `Toolbox/scripts/`**（软件里的“专家工具箱”）：路径换成了环境变量（`EXFAT_SOURCE`、`EXFAT_DEVICE`、`RESCUE_DEST` 等，见 `rescue_paths.py`）；坏盘和任何大于 16 TiB 的 exFAT 盘一律不写；会挪动文件的都要加 `--apply` 才真的动；`lacie_backup.sh` 换成了通用的 `backup_volume.sh`；只属于这次抢救的个案信息（盘名、文件名、文件夹）都拿掉了，需要时写进 `$RESCUE_WORK/case_notes.json` 等文件（格式见 `Toolbox/examples/`）。整理用的脚本不放在项目里，因为它要列出需要拿掉的个人信息。
 

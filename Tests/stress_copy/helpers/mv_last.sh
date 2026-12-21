@@ -1,8 +1,8 @@
 #!/bin/zsh
 # everything that my tests left on the internal disk goes into the one folder on Rescue that the user can delete; a file is taken away here only after
 # its copy was read back and is the same.  What stays: the memory disks, st15 (results), and what the arguments name.
-S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad; M=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine
-G=/Volumes/Rescue/_rescue_work/可以删的测试文件_20261212/内置盘上的; cd /; mkdir -p $G/过程记录
+S=${EXFAT_TEST_SCRATCH:?}; M=${EXFAT_STRESS_HOME:?}
+G=${EXFAT_WORK:?}/可以删的测试文件_20261212/内置盘上的; cd /; mkdir -p $G/过程记录
 for d in $(find $S -mindepth 1 -maxdepth 1 -type d | sort); do
   n=${d:t}
   case $n in me_ram|me_ram2|st15) continue;; esac

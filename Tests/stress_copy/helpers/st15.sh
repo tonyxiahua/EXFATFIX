@@ -1,6 +1,6 @@
 #!/bin/zsh
 # st15.sh BINARY OUTDIR : the 48 scripted cases in three parts on the disk in memory, emptied in between; then the newer ones
-cd /; B=$1; O=$2; M=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine; S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad
+cd /; B=$1; O=$2; M=${EXFAT_STRESS_HOME:?}; S=${EXFAT_TEST_SCRATCH:?}
 all=($(ls $M/t_cases/out/r9/*.out | while read f; do echo ${f:t:r}; done))
 new=(n53_older_there n56_trash_partly n59_swapped n60_creation n61_tags_refused n62_later_marks n64_companions n65_folder_took_name)
 mkdir -p $O

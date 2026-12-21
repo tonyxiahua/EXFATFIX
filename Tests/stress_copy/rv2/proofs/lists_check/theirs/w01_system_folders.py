@@ -1,5 +1,6 @@
 # a disk's own folders (.Spotlight-V100, .fseventsd, .TemporaryItems, .DocumentRevisions-V100) that cannot be opened; copied by each older tool, then 1.2.2 goes on
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/lists_check/theirs/lib.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/lists_check/theirs/lib.py')).read())
 d = newdir('w01', BASE)
 MK = {'1.2.1': lambda s, t, l: old(s, t, l), 'py1': lambda s, t, l: py(PY1, s, t, l, ['--tag', 'copy']), 'py2': lambda s, t, l: py(PY2, s, t, l, ['--tag', 'copy']), '1.2.2': lambda s, t, l: new(s, t, l)}
 for nm, mk in MK.items():

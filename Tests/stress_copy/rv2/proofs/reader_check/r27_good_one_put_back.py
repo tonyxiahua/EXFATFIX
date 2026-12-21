@@ -1,4 +1,5 @@
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/reader_check/c.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/reader_check/c.py')).read())
 # A film on the disk has gone bad without a word from the disk (wrong bytes in it, size and dates are right).  It is copied: fine, the copier
 # cannot know.  The person sees that it does not play, and puts the good one from another backup in its place on the source, with
 # the Finder (which keeps the dates; `ditto` does the same).  Then the disk is copied again into the same copy.

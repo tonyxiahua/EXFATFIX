@@ -1,6 +1,6 @@
 #!/bin/zsh
 # takes what old cases left on my test disk in memory over to Rescue, then repeats the cases that had no room
-cd /; M=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine; S=/private/tmp/claude-501/-Volumes-Expansion/3700ea3e-abe1-470e-bff6-30e18b5cf59c/scratchpad; D=/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/scratch_moved/night_1212
+cd /; M=${EXFAT_STRESS_HOME:?}; S=${EXFAT_TEST_SCRATCH:?}; D=${EXFAT_STRESS_OLD:?}/scratch_moved/night_1212
 mkdir -p $D
 mv $S/me_ram/cb $S/me_ram/cb_old && mkdir $S/me_ram/cb
 chflags -R nouchg $S/me_ram/cb_old $S/me_ram/w; chmod -R u+rwX $S/me_ram/cb_old $S/me_ram/w

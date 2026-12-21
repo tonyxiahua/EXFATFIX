@@ -1,6 +1,7 @@
 # The same file lies in the copy already (put there by the person from another card, with another date); the source has a bad spot in it.
 #   cd / && /usr/bin/python3 -I m14_already_there_and_unreadable.py
-exec(open('/Volumes/Rescue/_rescue_work/logs/copier_fix_1211/fix2/mine/rv2/proofs/machine_check/theirs/h.py').read())
+import os as _os_env; _EXFAT_STRESS_HOME = _os_env.environ.get("EXFAT_STRESS_HOME") or _os_env.sys.exit("set EXFAT_STRESS_HOME first, see Tests/README.md")
+exec(open((_EXFAT_STRESS_HOME + '/rv2/proofs/machine_check/theirs/h.py')).read())
 BAD = 'op=pread,root=src,ends=/src/DCIM/clip.mov,from=100000,to=104096,err=5'; good = data(1, 300_000)
 other = good[:98304] + data(9, 8192) + good[98304 + 8192:]
 for name, d in (('same', good), ('other_bytes_where_the_source_cannot_be_read', other)):
