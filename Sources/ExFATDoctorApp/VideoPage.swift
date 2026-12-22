@@ -32,6 +32,9 @@ struct VideoRepairView: View {
                 DropZone(text: s.drop, takes: !state.isBusy, drop: { state.take($0) }) { FilmStrip(film: f) }
             }
         } under: { RowList(s.rows) } foot: { PageFoot(buttons: s.buttons) { Facts(s.facts) } }
+        // (the folder to write to may have been made writable, or its disk plugged in again, in the meantime)
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in state.lookAtDestinationAgain() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in state.lookAtDestinationAgain() }
     }
 
     private var sheet: VideoSheet {
@@ -66,8 +69,9 @@ struct VideoRepairView: View {
         var s = VideoSheet(key: "start", title: "修打不开的视频", text: "拍到一半断电、拷到一半拔线，画面往往还在，只是少了最后那张“目录”。",
                            link: PageLink(title: showsCameras ? "收起" : "哪些相机能修") { showsCameras.toggle() }, film: Film(words: "一段视频，缺了最后的目录"), drop: "把打不开的视频拖到这里")
         if showsCameras {
-            s.rows = [PageRow(id: "good", icon: "checkmark.circle", tone: .success, title: "能修好", detail: "Sony、DJI、Atomos Ninja、iPhone 的 ProRes"),
+            s.rows = [PageRow(id: "good", icon: "checkmark.circle", tone: .success, title: "能修好", detail: "Sony、DJI，iPhone 和 Atomos Ninja 的 ProRes"),
                       PageRow(id: "less", icon: "circle.lefthalf.filled", tone: .warning, title: "会少最后几秒", detail: "iPhone 的普通视频"),
+                      PageRow(id: "hardly", icon: "circle.dotted", tone: .warning, title: "多半修不出来", detail: "Atomos Ninja 的 H.265"),
                       PageRow(id: "none", icon: "minus.circle", title: "一般不用修", detail: "Canon：断了也打得开")]
         }
         if let m = VideoTools.missing { s.rows.append(.note("xmark.octagon", m, .warning)) }
@@ -106,12 +110,13 @@ struct VideoRepairView: View {
         s.facts = [Fact(icon: "lock", text: "原视频不动，另存一份")]
         if isReady {
             s.text = spare ? "里面还有一张备用的“目录”，照它修。" : "照另一段好的视频，给它写一张新“目录”。"
+            if state.onlySpareIndexHelps { s.title = "这种视频多半修不出来"; s.text = "可以试一次。" }
             if !spare, let r = state.reference {
                 s.rows.append(PageRow(id: "reference", icon: "rectangle.on.rectangle", title: "参照 \(r.lastPathComponent)", detail: state.referenceFound ? "自动找好的" : state.referenceInfo?.summary ?? "",
                                       buttons: [StepButton(title: "换一个…") { state.chooseReference() }], help: r.path))
             }
             if let w = state.pairWarning { s.rows.append(.note("exclamationmark.triangle", w, .warning)) }
-            let d = state.destination, errors = state.destinationCheck?.errors ?? []
+            let d = state.destination, errors = (state.destinationCheck?.errors ?? []) + [state.cardWarning].compactMap { $0 }
             s.rows.append(PageRow(id: "folder", icon: "folder", tone: errors.isEmpty ? .neutral : .warning, title: d.map { "存到“\($0.lastPathComponent)”" } ?? "还没选存到哪",
                                   detail: d == nil ? "" : state.outputName, advice: errors.joined(separator: "\n"),
                                   buttons: [StepButton(title: d == nil ? "选一个…" : "换一个…") { state.chooseDestination() }], help: d?.path ?? ""))
@@ -129,7 +134,8 @@ struct VideoRepairView: View {
         s.title = seeks ? "正在看这段视频…" : "再给一段好的，照它修"
         s.text = "同一台机器、同样设置拍的，能正常播放。照它的样子，写一张新“目录”。"
         if !seeks, state.repairWay == .rebuild, let h = state.look?.head {
-            s.rows.append(PageRow(id: "wanted", icon: "camera", title: "要这样的", detail: [h.camera ?? "同一台机器", "\(h.width) × \(h.height)", h.rate.map { "\(fpsText($0)) 帧/秒" }].compactMap { $0 }.joined(separator: " · ")))
+            let depth = h.hevc == false ? h.bits.map { "H.264 \($0) 位" } : nil
+            s.rows.append(PageRow(id: "wanted", icon: "camera", title: "要这样的", detail: [h.camera ?? "同一台机器", "\(h.width) × \(h.height)", h.rate.map { "\(fpsText($0)) 帧/秒" }, depth].compactMap { $0 }.joined(separator: " · ")))
         }
         if let p = state.referenceProblem { s.rows.append(PageRow(id: "problem", icon: "xmark.octagon", tone: .warning, title: "\(state.reference?.lastPathComponent ?? "") 不能用", advice: p)) }
         s.buttons = [StepButton(title: "返回") { state.clearRepair() }, StepButton(title: "选好的视频…", main: true, enabled: !seeks) { state.chooseReference() }]
@@ -172,26 +178,31 @@ struct VideoRepairView: View {
             : state.otherWayHelps(j) ? StepButton(title: "换一种修法再试") { state.retryTheOtherWay() }
             : j.reference == nil && !isThere ? StepButton(title: "用一段好的视频再试") { state.retryWithoutSpareIndex() }
             : j.otherReferenceHelps ? StepButton(title: "换一段好的再试") { state.retryWithOtherReference() } : nil
+        // the video is there, only nobody has looked at every frame of it
+        var check: StepButton?
         switch j.state {
         case .finished: if let o { outcome(o, j, &s) }
         case .stopped:
-            s.title = j.keptOutput ? "停下了，修好的视频留着" : "停下了"
-            s.text = j.keptOutput ? "\(j.output.lastPathComponent) 已经写好，只是没查完。" : "没写完的放进了废纸篓，原视频没动。"
+            s.title = j.keptOutput ? "停下了，修出来的视频留着" : "停下了"
+            s.text = j.keptOutput ? "\(j.output.lastPathComponent) 已经写好，只是没查完。" : j.trashedTemp ? "没写完的放进了废纸篓，原视频没动。" : "什么都没写，原视频没动。"
             s.film = Film(index: j.keptOutput ? .new : .lost, words: s.title)
+            // (what the repair itself said is missing is known without the check)
+            if let o = j.uncheckedOutcome { s.rows += Self.missing(o) }
         case .failed(let m):
             let hasWay = state.otherWayWorks(j)
-            s.title = hasWay ? "这种修法没认出画面" : "没修出来"
+            s.title = hasWay ? "这种修法没认出画面" : isThere ? "修出来了，没检查完" : "没修出来"
             s.text = hasWay ? "换一种，认得出来。" : m
-            s.film = Film(words: "没修出来")
+            s.film = isThere ? Film(index: .new, words: s.title) : Film(words: "没修出来")
             s.rows.append(Self.untouched)
             if j.trashedTemp { s.rows.append(.note("trash", "没写好的文件放进了废纸篓")) }
+            if isThere, again == nil { check = StepButton(title: "逐帧查一遍", enabled: !state.isBusy) { state.step = 0; state.startCheck(j.output) } }
         default: break
         }
         if !j.log.isEmpty || j.done?.messages.isEmpty == false { s.rows.append(log(j.log + (j.done?.messages ?? []))) }
         s.buttons = [StepButton(title: "修另一个") { state.clearRepair() }]
         if isThere {
             s.buttons.append(StepButton(title: "在访达中显示") { revealInFinder(j.output.path) })
-            if let a = again { s.buttons.append(a) }
+            if let a = again ?? check { s.buttons.append(a) }
             s.buttons.append(StepButton(title: "打开看看", main: true) { NSWorkspace.shared.open(j.output) })
         } else if let a = again { s.buttons.append(StepButton(title: a.title, main: true, run: a.run)) }
         return s
@@ -216,7 +227,8 @@ struct VideoRepairView: View {
             s.text = "\(clipTime(len))，\(n)，逐帧检查过，没有错误。"
             s.film = film(len + (o.unknown ?? 0), o.holes)
         case .partial where o.onlySoundMissing:
-            s.title = o.noSound ? "画面修好了，没有声音" : "修好了，有几小段没声音"
+            s.title = o.otherSound ? "只修了画面，没有声音" : o.noSound ? "画面修好了，声音没认出来" : o.soundOff != nil ? "画面修好了，声音可能对不上"
+                : o.soundGaps == 0 && o.blankSound > 0 ? "画面修好了，声音有空的地方" : "修好了，有几小处缺了一点"
             s.text = "\(clipTime(len))，\(n)。"
             s.film = film(len, [])
         case .partial:
@@ -227,9 +239,13 @@ struct VideoRepairView: View {
             s.title = "修出来了，有几处不对"
             s.text = "\(clipTime(len))，\(n)。第一处在 \(clipTime(o.firstErrorAt ?? 0))，那里可能花屏、卡顿或没声音，别的能用。"
             s.film = film(o.whole, o.holes, error: o.firstErrorAt ?? 0)
-            s.rows.append(PageRow(id: "errors", icon: "exclamationmark.bubble", tone: .warning, title: "检查程序报了 \(counted(Int(o.errors))) 条错误"))
+            if o.errors > 0 { s.rows.append(PageRow(id: "errors", icon: "exclamationmark.bubble", tone: .warning, title: "检查程序报了 \(counted(Int(o.errors))) 条错误")) }
         }
         s.rows += Self.missing(o)
+        // (no other reference gets more out of it, so none is offered: say why)
+        if j.onlySpareIndexHelps, o.kind != .good || o.hardlyAnything {
+            s.rows.append(.note("info.circle", "iPhone 自带相机录的普通视频，没有备用的目录就修不出来，换一段好的也一样"))
+        }
         s.facts = [Fact(icon: "doc.badge.plus", text: j.output.lastPathComponent)]
     }
 
@@ -237,16 +253,49 @@ struct VideoRepairView: View {
     private static func missing(_ o: RepairOutcome) -> [PageRow] {
         var r: [PageRow] = []
         func add(_ icon: String, _ title: String, _ detail: String) { r.append(PageRow(id: title, icon: icon, tone: .warning, title: title, detail: detail)) }
+        let copyAgain = "原盘还在，就重新拷一次再修"
         if let t = o.unknown {
-            if o.bySpareIndex { add("scissors", "少了最后约 \(clipTime(t))", "那时还没写进备用的目录，找不回来") } else if o.kind == .good {
+            if o.emptyEnd { add("square.dashed", "后面约 \(clipTime(t))是空的", "没有画面可修；" + copyAgain) } else if o.others > 0 {
+                // (what follows is another recording: no other reference finds more of this one there)
+                add("scissors", "后面约 \(clipTime(t))不是它的", "原视频先别删")
+            } else if o.bySpareIndex {
+                add("scissors", "少了最后约 \(clipTime(t))", (o.emptyPart.map { "其中约 \(clipTime($0))是空的，" + copyAgain + "；别的" } ?? "") + "那时还没写进备用的目录，找不回来")
+            } else if o.kind == .good {
                 add("scissors", "最后约 \(clipTime(t))没认出来", "原视频先别删")
-            } else { add("scissors", "后面约 \(clipTime(t))没认出来", "换一段好的再试，也许多修出一些；原视频先别删") }
+            } else {
+                add("scissors", "后面约 \(clipTime(t))没认出来", (o.emptyPart.map { "其中约 \(clipTime($0))是空的；" } ?? "") + "换一段好的再试，也许多修出一些；原视频先别删")
+            }
         }
-        if let t = o.blank { add("square.dashed", "中间约 \(clipTime(t))是空的", "没有画面可修；原盘还在，就重新拷一次再修") }
+        if let t = o.blank { add("square.dashed", "中间约 \(clipTime(t))是空的", "没有画面可修；" + copyAgain) }
         let hurt = [o.start.map { "开头约 \(clipTime($0))" }, o.gap.map { "中间约 \(clipTime($0))" }].compactMap { $0 }
-        if !hurt.isEmpty { add("bolt", hurt.joined(separator: "、") + "坏了", "画面直接跳到后面好的地方；原盘还在，就重新拷一次再修") }
-        if o.soundGaps > 0, !o.noSound { add("speaker.slash", "有 \(o.soundGaps) 小段声音认不出来", "别的声音都在") }
-        if o.noSound, !o.hardlyAnything { add("speaker.slash", "没认出声音", "只有画面" + (o.unknown == nil ? "；原视频先别删" : "")) }
+        if !hurt.isEmpty { add("bolt", hurt.joined(separator: "、") + "坏了", "画面直接跳到后面好的地方；" + copyAgain + (o.unsure ? "。后面接着的也可能是另一段视频" : "")) }
+        if o.others > 0 {
+            if o.tookLongest { add("rectangle.stack", "文件里不止一段视频", "开头坏了，分不出哪段是它自己的：修出来的是最长的那一段，别的没有放进来") } else {
+                add("rectangle.stack", "后面接着的是盘上另一段视频", "没有放进来。这个文件里有两段不同的视频，修出来的是从头开始的那一段")
+            }
+        }
+        if o.badPictures > 0 { add("photo", "有 \(counted(o.badPictures)) 帧画面是坏的", "那里会花屏；" + copyAgain) }
+        if o.notCompared { add("questionmark.circle", "没法核对那段好的", "这段的开头坏了，看不出它是怎么拍的：画面的大小、快慢、方向要是不对，换一段设置完全一样的再试") }
+        if o.otherSound {
+            add("speaker.slash", "那段好的声音格式不一样，或者没有声音",
+                "所以只修了画面" + (o.fromPhone ? "，中间要是少了一两帧也不一定看得出来：换一段用同一个 App、同样设置拍的" : "：换一段同样设置、有声音的") + "再试")
+        } else if o.noSound, !o.hardlyAnything {
+            add("speaker.slash", "声音没认出来，或者只认出一点", "换一段好的再试" + (o.unknown == nil ? "；原视频先别删" : ""))
+        } else if o.soundGaps > 0 { add("speaker.slash", "有 \(o.soundGaps) 小处认不出来", "少了一两帧画面，或者一小段声音") }
+        if o.blankSound > 0 {
+            let many = o.blankSound > 1, long = o.blankSoundSeconds < 0.05 ? "不到 0.1 秒" : "约 \(clipTime(o.blankSoundSeconds))"
+            add("speaker.slash", many ? "声音有 \(o.blankSound) 处是空的" : "声音有一处是空的",
+                (o.blankSoundAt.map { (many ? "第一处在 " : "在 ") + clipTime($0) + "，" } ?? "") + (many ? "一共" : "") + long + "，那里听不到声音；" + copyAgain)
+        }
+        if let d = o.soundOff, !o.otherSound, !o.noSound { add("waveform", "声音比画面\(d > 0 ? "长" : "短") \(clipTime(abs(d)))", "对不上，声音和画面可能不同步；原视频先别删") }
+        // (not faults of the repair: said so that nobody takes the quiet end or the frozen picture for one)
+        if let t = o.silentEnd, !o.noSound {
+            r.append(PageRow(id: "quiet", icon: "speaker.slash", title: "最后约 \(clipTime(t))没有声音", detail: "断的时候这一小段的声音还没写完，不是修坏的"))
+        }
+        if let p = o.stills.first {
+            r.append(PageRow(id: "stills", icon: "pause.circle", title: o.stills.count > 1 ? "有 \(o.stills.count) 处画面停过" : "\(clipTime(p.at))处画面停了 \(clipTime(p.seconds))",
+                             detail: "录的时候停顿过，声音照常，不是修坏的"))
+        }
         return r
     }
 

@@ -393,11 +393,43 @@ struct RepairOutcome {
     var noSound = false
     /// this many short pieces of sound are missing
     var soundGaps = 0
+    /// so many places in the sound are nothing but zeros (the disk lost a block there): where the first one is, the seconds of all
+    var blankSound = 0
+    var blankSoundAt: Double?
+    var blankSoundSeconds = 0.0
     /// what is missing at the end was not in the video's own spare index yet: no other reference can help
     var bySpareIndex = false
 
     /// far shorter than the video must be, though nothing says what is missing
     var tooShort = false
+
+    // what rebuild-index says besides (RebuildReport)
+    /// what is missing at the end is not in the file at all: its rest is empty
+    var emptyEnd = false
+    /// so much of what is missing at the end is empty, if not all of it is
+    var emptyPart: Double?
+    /// so many other recordings lie in the file as well; they were left out
+    var others = 0
+    /// the start of the file is lost, so the longest recording in it was taken
+    var tookLongest = false
+    /// what follows a damaged place may belong to another recording
+    var unsure = false
+    /// pictures that are damaged themselves
+    var badPictures = 0
+    /// the reference stores its sound in another way, or has none: only the pictures were repaired
+    var otherSound = false
+    /// an iPhone's recording: how its sound is stored depends on the app that recorded it
+    var fromPhone = false
+    /// the start of the recording is lost, so nothing said what it was made with: the reference was not compared with it
+    var notCompared = false
+    /// the last pictures have no sound, for so many seconds: the recording was cut before their sound was written
+    var silentEnd: Double?
+    /// so much longer than the picture the sound is (shorter: below 0), too much to be right
+    var soundOff: Double?
+    /// where the picture stood still while the sound went on, and for how long: the recording app paused
+    var stills: [RebuildReport.Still] = []
+    /// the check of every frame was stopped: only what the repair itself said is known
+    var unchecked = false
 
     /// a few pictures of a whole video
     var hardlyAnything: Bool { kind != .good && (seconds ?? 0) < min(0.5, 0.1 * (estimate ?? 0)) }
@@ -415,7 +447,8 @@ struct RepairOutcome {
 
     /// the whole length is there, but not all of the sound
     var onlySoundMissing: Bool {
-        (noSound || soundGaps > 0) && unknown == nil && blank == nil && gap == nil && start == nil && (seconds ?? 0) >= 0.9 * (estimate ?? 0)
+        (noSound || soundGaps > 0 || blankSound > 0 || otherSound || soundOff != nil) && unknown == nil && blank == nil && gap == nil && start == nil
+            && others == 0 && badPictures == 0 && (seconds ?? 0) >= 0.9 * (estimate ?? 0)
     }
 }
 
@@ -449,6 +482,8 @@ final class VideoRepairJob: ObservableObject {
     private var pacer: ReadPacer?
     private var stopRequested = false
     private var checking = false
+    /// asked once: the video may have been moved, or its disk be gone, when the result is drawn again
+    private let brokenBytes: UInt64
     private var settled = false                // the app is quitting and has put the files in place
     private var lastError = ""
     private var says = UntruncSays.Run()
@@ -459,6 +494,8 @@ final class VideoRepairJob: ObservableObject {
     private var trouble: RebuildError?
     /// this way did not get much out of it, and the other one may
     @Published var otherWayHelps = false
+    /// an iPhone's own video without a spare index: no other reference helps
+    let onlySpareIndexHelps: Bool
     /// what rebuild-index says went wrong
     private(set) var failure: RebuildError.Reason?
     /// why it failed: nothing to be found in the video (with this reference); or a disk, or a file that is not where it was
@@ -474,11 +511,13 @@ final class VideoRepairJob: ObservableObject {
         }
     }
 
-    init(way: RepairWay, broken: URL, reference: URL?, folder: URL, estimatedSeconds: Double?, wantsPicture: Bool, wantsSound: Bool) {
+    init(way: RepairWay, broken: URL, reference: URL?, folder: URL, estimatedSeconds: Double?, wantsPicture: Bool, wantsSound: Bool, onlySpareIndexHelps: Bool = false) {
         self.way = way
+        self.onlySpareIndexHelps = onlySpareIndexHelps
         self.wantsPicture = wantsPicture
         self.wantsSound = wantsSound
         self.broken = broken
+        brokenBytes = fileSize(broken)
         self.reference = reference
         self.folder = folder
         self.estimatedSeconds = estimatedSeconds
@@ -558,11 +597,13 @@ final class VideoRepairJob: ObservableObject {
         if stopRequested { trashTemp(); finish(.stopped); return }
         if way == .rebuild {
             if report != nil, fileSize(temp) > 0 { startCheck(); return }
-            trashTemp()
+            // (the name was free at the start; if rebuild-index found it taken, the file there is somebody else's)
+            if trouble?.code != EEXIST { trashTemp() }
             if let t = trouble {
                 failure = t.reason
                 if t.reason == .read || t.reason == .write {
-                    fail(t.path.map { words(UntruncSays.Failure(path: $0, writing: t.reason == .write, code: t.code)) } ?? t.message, .disk)
+                    let f = t.path.map { UntruncSays.Failure(path: $0, writing: t.reason == .write, code: t.code) }
+                    fail(f.map(words) ?? t.message, f.map(isLostReference) == true ? .video : .disk)
                 } else {
                     fail(t.message, .video)
                 }
@@ -573,7 +614,7 @@ final class VideoRepairJob: ObservableObject {
         }
         if let f = says.failure {
             trashTemp()
-            fail(words(f), .disk)
+            fail(words(f), isLostReference(f) ? .video : .disk)
             return
         }
         let said = lastError.isEmpty ? "" : "（修复工具说：\(lastError)）"
@@ -607,6 +648,11 @@ final class VideoRepairJob: ObservableObject {
         return true
     }
 
+    /// The reference is not where it was, though its disk is there: the same again would fail the same way, another one has to be chosen.
+    private func isLostReference(_ f: UntruncSays.Failure) -> Bool {
+        !f.writing && f.code == ENOENT && f.path == reference?.path && missingDisk(of: f.path) == nil
+    }
+
     /// What to say when a video could not be read to its end, or the repaired one not be written.
     private func words(_ f: UntruncSays.Failure) -> String {
         let u = URL(fileURLWithPath: f.path)
@@ -616,7 +662,7 @@ final class VideoRepairJob: ObservableObject {
         }
         if f.writing { return f.diskFull ? "存修好视频的盘满了。换一个文件夹，再修一次。" : "修好的视频写不进去：\(f.why)。换一个文件夹，再修一次。" }
         if f.code == ENOENT { return "\(which)不在原来的地方了：移走了，或者改了名。重新选它，再修一次。" }
-        if f.code == 0 { return "修的时候，\(which)变短了：有别的程序在改它。等它弄完，再修一次。" }
+        if f.code == 0 { return "修的时候，\(which)变了：有别的程序在改它。等它弄完，再修一次。" }
         return "\(which)有一段读不出来：\(f.why)。多半是盘或者线的问题：换根线再修一次；还是不行，先把它拷到别的盘，修拷出来的那一份。"
     }
 
@@ -634,7 +680,8 @@ final class VideoRepairJob: ObservableObject {
             if paced { pacer = ReadPacer(r) }
         } catch {
             keepOutput()
-            fail("修好的视频已经存好，但逐帧检查没能开始：\(error.localizedDescription)")
+            note("framecheck: \(error.localizedDescription)")
+            fail("修出来的视频已经存好，但逐帧检查没能开始。" + (VideoTools.missing == nil ? "可以再查一遍。" : "请重新安装 exFAT 硬盘医生，再查它。"))
         }
     }
 
@@ -667,11 +714,16 @@ final class VideoRepairJob: ObservableObject {
                     ?? "它所在的盘有一段读不出来。换一个文件夹，再修一次。"), .disk)
             return
         }
+        if done == nil, missingDisk(of: temp.path) == nil {
+            keepOutput()
+            fail("修出来的视频已经存好，但检查程序意外停下了（代码 \(status)）。可以再查一遍。")
+            return
+        }
         guard let d = done, d.opened, d.anyFrames, d.videoFrames > 0 || !wantsPicture else {
             trashTemp()
             if !failedDisk() {
                 fail(done?.opened == true && says.gaveUpAt != nil
-                     ? "在坏视频里没认出画面。换一段好的再试：同一台机器、同样设置拍的。"
+                     ? "在坏视频里没认出画面。" + (onlySpareIndexHelps ? "iPhone 自带相机录的普通视频，没有备用的目录就修不出来，换一段好的也一样。" : "换一段好的再试：同一台机器、同样设置拍的。")
                      : "修出来的文件打不开，里面没有能播放的画面。", .video)
             }
             return
@@ -697,29 +749,38 @@ final class VideoRepairJob: ObservableObject {
         if checking { keepOutput() } else { trashTemp() }
     }
 
-    var outcome: RepairOutcome? {
-        guard state == .finished, let d = done else { return nil }
-        let secs = d.decodedUntil ?? info?.length
+    /// The check was stopped: what the repair itself said is missing.
+    var uncheckedOutcome: RepairOutcome? {
+        guard keptOutput, report != nil || info != nil else { return nil }
+        var o = outcome(of: nil)
+        o.unchecked = true
+        return o
+    }
+
+    var outcome: RepairOutcome? { state == .finished && done != nil ? outcome(of: done) : nil }
+
+    private func outcome(of d: FCDone?) -> RepairOutcome {
+        let secs = d?.decodedUntil ?? info?.length
         if let r = report { return outcome(d, r) }
-        var o = RepairOutcome(kind: .good, seconds: secs, estimate: estimatedSeconds, frames: d.videoFrames,
-                              errors: d.errors, firstErrorAt: d.firstErrorAt)
+        var o = RepairOutcome(kind: .good, seconds: secs, estimate: estimatedSeconds, frames: d?.videoFrames ?? 0,
+                              errors: d?.errors ?? 0, firstErrorAt: d?.firstErrorAt, bySpareIndex: onlySpareIndexHelps)
         if let s = secs {
-            var lost = says.lost(saved: s, of: Int64(clamping: fileSize(broken)))
+            var lost = says.lost(saved: s, of: Int64(clamping: brokenBytes))
             // a moment alone does not tell how much room a second takes: there the reference knows better
             if lost.unknown > 0, let est = estimatedSeconds, s < 2, s < est * 0.5 { lost.unknown = max(est - s - lost.blank, 0.1) }
             if lost.blank > 0 { o.blank = max(lost.blank, 0.1) }
             // (a last picture that is only half there is nothing to speak of)
             if !restIsBlank, lost.unknown >= 1 || (lost.unknown >= 0.2 && lost.unknown > s * 0.05) { o.unknown = lost.unknown }
             if o.blank != nil || o.unknown != nil { o.estimate = s + (o.blank ?? 0) + (o.unknown ?? 0) }
-            let known = Double(fileSize(broken)) * (says.gaveUpAt ?? 1)
+            let known = Double(brokenBytes) * (says.gaveUpAt ?? 1)
             if known > 0 { o.holes = says.blanks.map { Double($0.lowerBound) / known * (s + lost.blank) ... Double($0.upperBound) / known * (s + lost.blank) } }
         }
-        o.noSound = wantsSound && !d.streams.contains { $0.type == "audio" && $0.frames > 0 }
+        o.noSound = wantsSound && d?.streams.contains { $0.type == "audio" && $0.frames > 0 } == false
         if o.unknown == nil, !restIsBlank, says.blankAtEnd == 0, let est = estimatedSeconds, let s = secs, s < est * 0.5 {
             o.tooShort = true
             o.estimate = max(est, o.estimate ?? 0)
         }
-        if !d.ok {
+        if let d, !d.ok {
             o.kind = .withErrors
             o.errors = max(d.errors, 1)
         } else if o.blank != nil || o.unknown != nil || o.noSound || o.tooShort {
@@ -728,36 +789,63 @@ final class VideoRepairJob: ObservableObject {
         return o
     }
 
-    /// rebuild-index says itself what it could not read
-    private func outcome(_ d: FCDone, _ r: RebuildReport) -> RepairOutcome {
-        let s = r.seconds
-        var o = RepairOutcome(kind: .good, seconds: s, estimate: s + r.lostAtStart + r.lostInside + r.lostAtEnd, frames: d.videoFrames, errors: d.errors,
-                              firstErrorAt: d.firstErrorAt, soundGaps: r.badSound, bySpareIndex: r.method == .own)
-        if r.lostAtEnd >= 0.2 { o.unknown = r.lostAtEnd }
-        if r.lostAtStart >= 0.2 { o.start = r.lostAtStart }
+    /// rebuild-index says itself what it could not read.  `d` nil: the check of every frame was stopped.
+    private func outcome(_ d: FCDone?, _ r: RebuildReport) -> RepairOutcome {
+        let s = r.seconds, told = RebuildReport.worthTelling
+        var o = RepairOutcome(kind: .good, seconds: s, estimate: s + r.lostAtStart + r.lostInside + r.lostAtEnd, frames: d?.videoFrames ?? Int64(r.pictures),
+                              errors: d?.errors ?? 0, firstErrorAt: d?.firstErrorAt, soundGaps: r.badSound, bySpareIndex: r.method == .own)
+        if r.lostAtEnd >= told {
+            o.unknown = r.lostAtEnd
+            o.emptyEnd = r.tailIsEmpty
+            if !r.tailIsEmpty, r.emptyTail >= told { o.emptyPart = r.emptyTail }
+        }
+        // (however little: a recording that was only cut loses nothing at its start; shown as 0.1 s at least, like a gap)
+        if r.lostAtStart > 0 { o.start = max(r.lostAtStart, 0.1) }
         if r.holes > 0 { o.gap = max(r.lostInside, 0.1) }
+        o.others = r.others.count
+        o.tookLongest = r.tookLongest
+        o.unsure = r.startUnsure || r.gaps.contains { $0.unsure }
+        o.badPictures = r.badPictures
+        (o.blankSound, o.blankSoundAt, o.blankSoundSeconds) = (r.blankSound, r.blankSoundAt, r.blankSoundSeconds)
+        o.otherSound = r.otherSound
+        o.fromPhone = r.method != .groups
+        o.notCompared = r.notCompared
+        if r.silentEnd >= told, r.sound != nil, r.soundOff == nil, r.badSound == 0, !r.otherSound { o.silentEnd = r.silentEnd }
+        o.soundOff = r.soundOff
+        o.stills = r.stills
         var gone = r.lostAtStart                            // so much is missing before this place
         if o.start != nil { o.holes.append(0 ... gone) }
         for g in r.gaps {
             o.holes.append(g.at + gone ... g.at + gone + g.lost)
             gone += g.lost
         }
-        o.noSound = (wantsSound || r.sound != nil) && !d.streams.contains { $0.type == "audio" && $0.frames > 0 }
-        if !d.ok {
+        // A few hundredths of a second that happened to be recognised are no sound; and more than one unknown place in every second
+        // is sound that the reference does not have.  (A drone's recording has none: one damaged place there is not missing sound.)
+        let heard = d?.streams.contains { $0.type == "audio" && $0.frames > 0 } ?? (r.sound != nil)
+        // (A DJI recording keeps its sound between its pictures: where nothing lies there, it was recorded without sound, whatever the
+        // reference has.  The command line says the same.)
+        let expected = wantsSound && r.method != .groups
+        o.noSound = (expected || r.sound != nil || Double(r.badSound) > s) && (!heard || r.badSound > 0 && (r.sound ?? 0) < s / 2)
+        if o.noSound || r.otherSound { o.soundGaps = 0 }
+        if d?.ok == false || r.badPictures > 0 {
             o.kind = .withErrors
-            o.errors = max(d.errors, 1)
-        } else if r.lostAtEnd >= 1 || (o.unknown != nil && r.lostAtEnd > s * 0.05) || o.start != nil || o.gap != nil || o.noSound || o.soundGaps > 0 {
-            // (less than a second at the end: the hint under the result is enough)
+            o.errors = max(d?.errors ?? 0, d?.ok == false ? 1 : 0)
+            // (the repair reads the pictures themselves and knows the first damaged one, also where the decoder hides it)
+            if let at = r.badAt { o.firstErrorAt = min(at, o.firstErrorAt ?? at) }
+        } else if r.hasLoss && !r.onlyTail || o.noSound {
+            // (only a moment at the very end: the hint under the result is enough; the same rule as the command line's)
             o.kind = .partial
         }
         return o
     }
 
-    var outputExists: Bool { FileManager.default.fileExists(atPath: output.path) }
+    /// the repaired video was kept, under `output` (asked once: a disk that hangs must not stop the window)
+    @Published private(set) var outputExists = false
 
     private func keepOutput() {
         guard FileManager.default.fileExists(atPath: temp.path) else { return }
         if (try? FileManager.default.moveItem(at: temp, to: output)) == nil { output = temp }
+        outputExists = true
     }
 
     private func trashTemp() {
@@ -778,11 +866,14 @@ final class VideoRepairJob: ObservableObject {
 
     /// A disk was the trouble, or the person stopped it: the same again may well work.
     var againHelps: Bool { state == .stopped && !keptOutput || fault == .disk }
-    /// Another reference may get more out of it.  (What lies behind the last spare index, or was overwritten, no reference finds.)
+    /// Another reference may get more out of it.  (What lies behind the last spare index, was overwritten, is empty or belongs to
+    /// another recording, no reference finds.)
     var otherReferenceHelps: Bool {
-        guard reference != nil else { return false }
+        // (a video that is there and only was not checked needs no other reference)
+        guard reference != nil, !onlySpareIndexHelps, outcome != nil || !outputExists else { return false }
         guard way == .rebuild, let o = outcome else { return true }
-        return o.unknown != nil && !o.bySpareIndex || o.noSound || o.kind == .withErrors
+        return o.unknown != nil && !o.bySpareIndex && !o.emptyEnd && o.others == 0 || o.noSound || o.otherSound || o.soundOff != nil
+            || o.kind == .withErrors && o.badPictures == 0 || o.notCompared
     }
 
     /// Little or nothing came out of untrunc: would the other way get more?
@@ -944,6 +1035,10 @@ final class VideoRepairState: ObservableObject {
     @Published var referenceSearching = false
     @Published var referenceFound = false
     private var search: StopFlag?
+    /// the two videos are one file: asked once, and not by the main thread (a disk that hangs must not stop the window)
+    @Published private(set) var sameVideo = false
+    /// the disk the broken video is on
+    private var brokenVolume: MountedVolume?
     @Published var destination: URL?
     @Published var destinationCheck: VideoDestinationCheck?
     @Published var repairJob: VideoRepairJob?
@@ -987,16 +1082,23 @@ final class VideoRepairState: ObservableObject {
         look = nil
         way = nil
         stopSearch()
+        if let r = reference, fileSize(r) == 0 { forgetReference() }        // deleted or moved since the last video
+        compareVideos()
+        brokenVolume = ExFATCore.volume(containing: u.path)
         brokenSize = fileSize(u)
         recheckDestination()
-        if brokenSize == 0 { brokenKind = .empty; return }
+        if brokenSize == 0 { brokenProbing = false; brokenKind = .empty; return }
         brokenProbing = true
         probeVideo(u) { [weak self] p in
             guard let self = self, self.broken == u else { return }
             let kind = Self.classify(u, p)
             if self.destination == nil || self.destinationIsDefault {
                 let folder = u.deletingLastPathComponent()
-                if VideoDestinationCheck(folder: folder, needBytes: self.brokenSize).errors.isEmpty {
+                if self.brokenOnCard {                  // not back onto the card: the lost part may still lie in its free room
+                    self.destination = nil
+                    self.destinationCheck = nil
+                    self.destinationIsDefault = false
+                } else if VideoDestinationCheck(folder: folder, needBytes: self.brokenSize).errors.isEmpty {
                     self.setDestination(folder)
                     self.destinationIsDefault = true
                 }
@@ -1045,6 +1147,18 @@ final class VideoRepairState: ObservableObject {
         }
     }
 
+    private func compareVideos() {
+        sameVideo = false
+        guard let b = broken, let r = reference else { return }
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let same = sameFile(r, b)
+            DispatchQueue.main.async {
+                guard let self = self, self.broken == b, self.reference == r else { return }
+                self.sameVideo = same
+            }
+        }
+    }
+
     private func stopSearch() {
         search?.set()
         search = nil
@@ -1082,7 +1196,7 @@ final class VideoRepairState: ObservableObject {
 
     /// Reading the broken video from an exFAT disk is paced.
     var brokenReadNote: String? {
-        guard let b = broken, brokenKind == .noIndex, let v = ExFATCore.volume(containing: b.path), v.fsType == "exfat" else { return nil }
+        guard brokenKind == .noIndex, let v = brokenVolume, v.fsType == "exfat" else { return nil }
         return "视频在 exFAT 盘“\(v.name)”上：修的时候会放慢读取，免得访达卡住。急的话先拷到别的盘再修。"
     }
 
@@ -1096,6 +1210,7 @@ final class VideoRepairState: ObservableObject {
         repairJob = nil
         stopSearch()
         reference = u
+        compareVideos()
         referenceFound = false
         referenceProbe = nil
         referenceHead = nil
@@ -1119,8 +1234,8 @@ final class VideoRepairState: ObservableObject {
     }
 
     var referenceProblem: String? {
-        guard let u = reference, let p = referenceProbe else { return nil }
-        if let b = broken, sameFile(u, b) { return "选的就是那个坏视频。请另选一段好的。" }
+        guard reference != nil, let p = referenceProbe else { return nil }
+        if sameVideo { return "选的就是那个坏视频。请另选一段好的。" }
         guard p.opened, let i = p.info else { return "它自己也打不开。请选一段能正常播放的。" }
         if i.isCut { return "它也不完整，后面缺了一段。请选一段完整的。" }
         if i.video == nil { return "里面没有画面。请选一段视频。" }
@@ -1137,12 +1252,28 @@ final class VideoRepairState: ObservableObject {
             return "画面大小不一样：坏的是 \(broken.width) × \(broken.height)，这段是 \(reference!.width) × \(reference!.height)。" + again
         case .otherRate: return "帧率不一样：坏的是 \(fpsText(broken.rate ?? 0))，这段是 \(fpsText(reference!.rate ?? 0))。" + again
         case .otherCodec: return "编码不一样：坏的是 \(broken.hevc == true ? "H.265" : "H.264")，这段不是。" + again
+        case .otherBits: return "色彩位数不一样：坏的是 \(broken.bits ?? 0) 位，这段是 \(reference!.bits ?? 0) 位。" + again
+        case .otherColours: return "颜色设置不一样（比如一段是 Log，一段不是）。" + again
         case .otherCamera: return "不是同一种机型拍的。换一段同一台相机、同样设置拍的。"
         case .otherKind: return "这段不是\(broken.kind == .dji ? "大疆相机" : "手机用 ProRes ")直接录出来的（剪过、转过的也不行）。换一段原片。"
         }
     }
 
+    /// An iPhone's own camera recorded the reference (it notes "mebx"), H.265 or H.264: without a spare index nothing finds such pictures.
+    /// (Its ProRes recordings are found by their borders, also when the start of the broken one is lost and nothing says what it is.)
+    var onlySpareIndexHelps: Bool {
+        repairWay == .untrunc && referenceInfo?.streams.contains { $0.tag == "mebx" } == true && referenceInfo?.video?.codec != "prores"
+    }
+
+    /// The broken video is on a camera's card: the lost part may still lie there, and writing could overwrite it.
+    private var brokenOnCard: Bool { ["exfat", "msdos"].contains(brokenVolume?.fsType ?? "") }
+    var cardWarning: String? {
+        guard brokenOnCard, destination == nil || destinationCheck?.volume?.mountPoint == brokenVolume?.mountPoint else { return nil }
+        return "存到别的盘：丢掉的那段可能还在这张卡上，先别往上面写。"
+    }
+
     var pairWarning: String? {
+        if onlySpareIndexHelps { return "iPhone 自带相机录的普通视频，没有备用的目录就修不出来。这段里没找到。" }
         // (a DJI or iPhone reference has been compared with the broken video already)
         guard let b = broken, let r = reference, referenceInfo != nil, repairWay == .untrunc || look?.head == nil else { return nil }
         let x = b.pathExtension.lowercased(), y = r.pathExtension.lowercased()
@@ -1167,6 +1298,23 @@ final class VideoRepairState: ObservableObject {
 
     private func recheckDestination() {
         if let d = destination { destinationCheck = VideoDestinationCheck(folder: d, needBytes: brokenSize) }
+    }
+
+    private var lookingAgain = false
+    /// The folder may be different by now: made writable, plugged in again, filled up.  Called when the app comes to the front and
+    /// when a disk comes or goes.  Not on the main thread: a disk that does not answer must not freeze the window.
+    func lookAtDestinationAgain() {
+        guard let d = destination, !isBusy, !lookingAgain else { return }
+        lookingAgain = true
+        let need = brokenSize
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let c = VideoDestinationCheck(folder: d, needBytes: need)
+            DispatchQueue.main.async { [weak self] in
+                guard let s = self else { return }
+                s.lookingAgain = false
+                if s.destination == d, s.brokenSize == need, !s.isBusy { s.destinationCheck = c }
+            }
+        }
     }
 
     var notReadyReason: String? {
@@ -1195,7 +1343,7 @@ final class VideoRepairState: ObservableObject {
             est = Double(brokenSize) / (Double(i.size) / len)
         }
         let job = VideoRepairJob(way: repairWay, broken: b, reference: r, folder: d, estimatedSeconds: est,
-                                 wantsPicture: info?.video != nil || r == nil, wantsSound: info?.audio != nil)
+                                 wantsPicture: info?.video != nil || r == nil, wantsSound: info?.audio != nil, onlySpareIndexHelps: r != nil && onlySpareIndexHelps)
         follow(job)
         repairJob = job
     }
@@ -1217,6 +1365,7 @@ final class VideoRepairState: ObservableObject {
         guard let j = repairJob, !j.isActive else { return }
         way = j.way == .untrunc ? .rebuild : .untrunc
         startRepair()
+        if repairJob === j { repairJob = nil }                  // it could not start: the page with the folder says why
     }
 
     /// Is the other way worth a try after this repair?  Only once: then both have been tried.

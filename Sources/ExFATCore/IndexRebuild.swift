@@ -62,7 +62,12 @@ public struct RebuildReport: Codable, Equatable {
     /// how often there was something foreign between two good parts
     public var holes = 0
     /// where that was, in the time of the new file, and about how many seconds are missing there
-    public struct Gap: Codable, Equatable { public var at: Double; public var lost: Double }
+    public struct Gap: Codable, Equatable {
+        public var at: Double
+        public var lost: Double
+        /// it cannot be told whether what follows is still this recording
+        public var unsure = false
+    }
     public var gaps: [Gap] = [] {
         didSet {
             holes = gaps.count
@@ -71,15 +76,73 @@ public struct RebuildReport: Codable, Equatable {
     }
     /// the same in front of the first good part
     public var lostAtStart = 0.0
+    /// ... and nothing shows that what follows is still the recording the file began with.  (A ProRes picture does not say whose it
+    /// is.  A DJI picture does where the camera writes its clock into the notes: then the file's own first note, if it is still
+    /// there, tells.  Where the longest of several recordings was taken, that is said in its own words.)
+    public var startUnsure = false
     /// the rest of the file holds nothing: one and the same byte again and again
     public var blankAtEnd = false
+    /// so much of `lostAtEnd` is that empty rest (with the one picture in front of it that the cut tore, if that is all there is)
+    public var blank = 0.0
+    /// other recordings of such a camera that lie in this file, too, and were left out: where the first whole picture of each is,
+    /// and about how long it is
+    public struct Other: Codable, Equatable { public var at: UInt64; public var seconds: Double }
+    public var others: [Other] = []
+    /// the start of the file is lost, so nothing says which of the recordings in it is its own: the longest one was taken
+    public var tookLongest = false
+    /// nothing in the recording says what it was made with (its start is lost, or it is a piece): the reference was not compared with
+    /// it, and has to have exactly the same settings
+    public var notCompared = false
+    /// for so many seconds the pictures go on behind the last sound: a camera writes the sound of a moment behind its pictures, and
+    /// the recording was cut in between (nothing that could be found again; said so that nobody takes the quiet end for a fault)
+    public var silentEnd = 0.0
+    /// where the picture stands still while the sound goes on, and for how many seconds: the recording app paused
+    public struct Still: Codable, Equatable { public var at: Double; public var seconds: Double }
+    public var stills: [Still] = []
+    /// pictures in the new file that are damaged, and when the first one is shown
+    public var badPictures = 0
+    public var badAt: Double?
     /// pieces of sound that could not be read
     public var badSound = 0
+    /// places where plain sound is nothing but zeros from one block border of the disk to another: a block was lost there (recorded
+    /// silence does not keep to such borders).  How many, the seconds of all of them, and where the first one is in the new file.
+    public var blankSound = 0
+    public var blankSoundSeconds = 0.0
+    public var blankSoundAt: Double?
+    /// the reference stores its sound in another way, or has none: so this recording's could not be read
+    public var otherSound = false
+    /// so much longer than the picture the sound is (shorter: less than 0), if that is too much to be right
+    public var soundOff: Double?
     public var bytesUsed: UInt64 = 0
     public var bytesOut: UInt64 = 0
     /// when the recording was made, if the file says so itself
     public var keptDate = false
     public var took = 0.0
+}
+
+/// What the page, the command line and its exit code call a result: one rule for all three.
+extension RebuildReport {
+    /// less than this many seconds at the end is not spoken of: a recording that was cut loses a moment there
+    public static let worthTelling = 0.2
+
+    /// Something is missing or doubtful.  The command line then ends with 1, and nobody calls the result repaired without a word.
+    /// (Anything missing in front of the first picture counts, however little: a recording that was only cut loses nothing there.)
+    public var hasLoss: Bool {
+        holes > 0 || badSound > 0 || blankSound > 0 || badPictures > 0 || otherSound || soundOff != nil || !others.isEmpty
+            || lostAtStart > 0 || lostAtEnd >= Self.worthTelling
+    }
+
+    /// Only a moment at the very end is missing and nothing else: still called repaired, with a note that says so.
+    public var onlyTail: Bool {
+        holes == 0 && badSound == 0 && blankSound == 0 && badPictures == 0 && !otherSound && soundOff == nil && others.isEmpty
+            && lostAtStart == 0
+            && lostAtEnd >= Self.worthTelling && lostAtEnd < 1 && lostAtEnd <= seconds * 0.05
+    }
+
+    /// So much of what is missing at the end is an empty rest of the file (never more than `lostAtEnd`).
+    public var emptyTail: Double { blankAtEnd ? min(blank, lostAtEnd) : 0 }
+    /// What is missing at the end is that empty rest and hardly anything else.
+    public var tailIsEmpty: Bool { blankAtEnd && lostAtEnd >= Self.worthTelling && lostAtEnd - emptyTail < Self.worthTelling }
 }
 
 // MARK: - reading
@@ -117,10 +180,11 @@ final class WindowReader {
     }
 
     /// the first place in from ..< to that holds this byte
-    func find(_ v: UInt8, _ from: UInt64, _ to: UInt64) throws -> UInt64? {
+    func find(_ v: UInt8, _ from: UInt64, _ to: UInt64, each: (UInt64) throws -> Void = { _ in }) throws -> UInt64? {
         var p = from
         let to = min(to, end)
         while p < to {
+            try each(p)
             guard let i = try at(p, 1) else { return nil }
             let n = min(buf.count - i, Int(clamping: to - p))
             let hit = buf.withUnsafeBytes { b -> Int? in
@@ -166,6 +230,8 @@ struct DataPlace {
     var end: UInt64
     /// the box is there up to its end: only the index is missing
     var whole: Bool
+    /// so many bytes lie behind it in which there are more boxes of this kind: programs that write in fragments do so
+    var more: UInt64 = 0
 
     init?(_ f: MediaFile) throws {
         let boxes = try MovieFile.boxes(f, limit: 64)
@@ -177,6 +243,7 @@ struct DataPlace {
         end = min(box.end, f.size)
         // A camera that lost its power may not have noted the length yet: then something else than a box follows.
         if whole, box.end < f.size, i == boxes.count - 1 { end = f.size; whole = false }
+        if boxes[(i + 1)...].contains(where: { $0.type == "mdat" && $0.end - $0.start > 64 }) { more = f.size - box.end }
         guard start < f.size else { return nil }
     }
 }
@@ -213,6 +280,36 @@ enum Notes {
             }
         }
         return p == to
+    }
+
+    /// The place of the first field with this number that is a message of its own or a text.
+    private static func part(_ b: [UInt8], _ n: UInt64, _ from: Int, _ to: Int) -> Range<Int>? {
+        var p = from
+        while p < to, let tag = number(b, &p, to) {
+            switch tag & 7 {
+            case 0: if number(b, &p, to) == nil { return nil }
+            case 1: p += 8
+            case 5: p += 4
+            case 2:
+                guard let long = number(b, &p, to), long <= UInt64(to - p) else { return nil }
+                if tag >> 3 == n { return p ..< p + Int(long) }
+                p += Int(long)
+            default: return nil
+            }
+        }
+        return nil
+    }
+
+    /// DJI, the first note of every picture: the camera's clock in seconds (3.1.2), and the number of the picture (3.1.1).  The
+    /// clock starts when the camera is switched on, the number with every recording.
+    static func clock(_ b: [UInt8], _ from: Int, _ to: Int) -> (seconds: Double, number: Double)? {
+        guard let a = part(b, 3, from, to), let f = part(b, 1, a.lowerBound, a.upperBound) else { return nil }
+        var p = f.lowerBound, micro: UInt64?, count: UInt64 = 0
+        while p < f.upperBound, let tag = number(b, &p, f.upperBound), tag & 7 == 0, let v = number(b, &p, f.upperBound) {
+            if tag >> 3 == 1 { count = v } else if tag >> 3 == 2 { micro = v }
+        }
+        guard let micro, micro < 1 << 53, count < 1 << 53 else { return nil }
+        return (Double(micro) / 1e6, Double(count))
     }
 
     struct Field { var number: Int; var value: UInt64 = 0; var bytes: [UInt8]? }
@@ -269,14 +366,17 @@ public struct ClipHead: Codable, Equatable {
     public var hevc: Bool?
     /// the model as the notes name it
     var model: String?
-    /// ProRes: how long the description in front of every picture is
+    /// ProRes: how long the description in front of every picture is, and the numbers of its colour settings
     var header: Int?
+    var colours: [UInt8]?
+    /// DJI: so many degrees the picture has to be turned because of how the camera was held; nil: not known
+    var turn: Int?
 
     public enum Fit: String, Codable {
         case same
         /// not the same settings, but the new index can be made all the same
         case close
-        case otherSize, otherRate, otherCodec, otherCamera, otherKind
+        case otherSize, otherRate, otherCodec, otherBits, otherColours, otherCamera, otherKind
         public var works: Bool { self == .same || self == .close }
     }
 
@@ -288,9 +388,13 @@ public struct ClipHead: Codable, Equatable {
             if width != reference.width || height != reference.height { return .otherSize }
             if hevc != reference.hevc { return .otherCodec }
             if let a = rate, let b = reference.rate, abs(a - b) > 0.02 { return .otherRate }
-            return bits == reference.bits ? .same : .close
+            // the decoder's description is only in the index: H.264 has another one for 10 bits than for 8, H.265 the same
+            if hevc == false, let a = bits, let b = reference.bits, a != b { return .otherBits }
+            return bits == reference.bits && turn == reference.turn ? .same : .close
         }
-        if width != reference.width || height != reference.height || header != reference.header { return .otherSize }
+        if width != reference.width || height != reference.height { return .otherSize }
+        if header != reference.header { return .otherKind }
+        if let a = colours, let b = reference.colours, a != b { return .otherColours }
         // the rate is in every single picture: another one does not matter
         return rate == reference.rate ? .same : .close
     }
@@ -305,7 +409,7 @@ public struct ClipHead: Codable, Equatable {
         let b = try f.read(place.start, 16384)
         if let h = dji(b) { return h }
         guard try isFromApple(f), let p = try firstProRes(f, place)?.picture else { return nil }
-        return ClipHead(kind: .prores, width: p.width, height: p.height, rate: p.rate.map { Double($0.scale) / Double($0.time) }, header: p.header)
+        return ClipHead(kind: .prores, width: p.width, height: p.height, rate: p.rate.map { Double($0.scale) / Double($0.time) }, header: p.header, colours: p.colours)
     }
 
     /// Files that iPhones and Macs record start like this; others that write QuickTime note a version behind the first name.
@@ -338,6 +442,12 @@ public struct ClipHead: Codable, Equatable {
         head.bits = (Notes.field(s, 5)?.value).map { Int(clamping: $0) }
         head.hevc = (Notes.field(s, 8)?.value ?? 0) == 1
         head.model = String(decoding: name, as: UTF8.self)
+        // how it was held (other models do not say it, or with numbers that are not known here: then it is as in the reference)
+        switch head.model {
+        case "dvtm_PP-101.proto": if let n = Notes.field(stream, 5) { head.turn = [0: 0, 1: 180, 5: 270][n.bytes.flatMap { Notes.field($0, 1)?.value } ?? 0] }
+        case "dvtm_ac103.proto": head.turn = [1: 0, 3: 180][Notes.field(who, 9, 1)?.value ?? 1]
+        default: break
+        }
         if let c = Notes.field(who, 1, 10)?.bytes, !c.isEmpty, c.count < 64, c.allSatisfy({ $0 >= 0x20 && $0 < 0x7F }) {
             head.camera = spaced(String(decoding: c, as: UTF8.self))
         }
@@ -360,11 +470,15 @@ public struct ClipHead: Codable, Equatable {
 
     /// The first ProRes picture: at the start of the data, or at a border in the first megabyte.
     static func firstProRes(_ f: MediaFile, _ place: DataPlace) throws -> (at: UInt64, picture: ProResHead)? {
-        let b = try f.read(place.start, (1 << 20) + 64)
-        if let p = ProResHead(b, 0) { return (place.start, p) }
-        var at = (place.start + 4095) & ~4095
-        while at < place.start + 1 << 20 {
-            if let p = ProResHead(b, Int(at - place.start)) { return (at, p) }
+        try firstProRes(f, from: place.start, within: 1 << 20)
+    }
+    static func firstProRes(_ f: MediaFile, from start: UInt64, within: UInt64) throws -> (at: UInt64, picture: ProResHead)? {
+        guard start < f.size else { return nil }
+        let r = WindowReader(f, end: f.size, window: 1 << 20)
+        if let p = ProResHead(try r.bytes(start, ProResHead.length), 0) { return (start, p) }
+        var at = (start + 4095) & ~4095
+        while at < start + within, at < f.size {
+            if let p = ProResHead(try r.bytes(at, ProResHead.length), 0) { return (at, p) }
             at += 4096
         }
         return nil
@@ -378,18 +492,77 @@ struct ProResHead: Equatable {
     var width: Int
     var height: Int
     var rateCode: Int
+    /// as in the box 'colr': primaries, curve, matrix
+    var colours: [UInt8]
+    /// so many bytes of a picture are looked at
+    static let length = 25
 
     init?(_ b: [UInt8], _ i: Int) {
-        guard i + 24 <= b.count, mb32(b, i + 4) == 0x6963_7066 else { return nil }           // 'icpf'
+        guard i + Self.length <= b.count, mb32(b, i + 4) == 0x6963_7066 else { return nil }   // 'icpf'
         bytes = Int(mb32(b, i))
         header = Int(mb16(b, i + 8))
         width = Int(mb16(b, i + 16))
         height = Int(mb16(b, i + 18))
         rateCode = Int(b[i + 21] & 15)
+        colours = Array(b[i + 22 ..< i + 25])
         guard bytes > 8 + header, (20 ... 4096).contains(header), width > 0, height > 0 else { return nil }
     }
 
     func fits(_ o: ProResHead) -> Bool { header == o.header && width == o.width && height == o.height }
+
+    /// Is this one picture from its first to its last byte?  A table in it says how long each of its many slices is, and every slice
+    /// starts with the lengths of its own parts: both agree only if nothing in between has been written over.
+    /// (696 real pictures of 116 recordings passed; with a hole of 4 KB or more anywhere in them one did.)
+    static func isWhole(_ b: [UInt8], _ i: Int, _ n: Int) -> Bool {
+        guard n >= 36, i + n <= b.count, let head = ProResHead(b, i), head.bytes == n else { return false }
+        guard (b[i + 20] >> 2) & 3 == 0 else { return true }                    // two fields: not looked at
+        let least = b[i + 25] & 15 == 0 ? 6 : 8                                 // (with transparency there is one part more)
+        let p = i + 8 + head.header, end = i + n
+        guard p + 8 <= end, b[p] >> 3 >= 8 else { return false }
+        let table = p + Int(b[p] >> 3), size = Int(mb32(b, p + 1)), slices = Int(mb16(b, p + 5))
+        var q = table + 2 * slices
+        guard slices > 0, size <= end - p, q - p <= size else { return false }
+        let stop = p + size
+        for k in 0 ..< slices {
+            let long = Int(mb16(b, table + 2 * k))
+            guard long >= least, q + long <= stop else { return false }
+            let front = Int(b[q] >> 3)
+            guard (least ... long).contains(front), (1 ... 224).contains(b[q + 1]), front + Int(mb16(b, q + 2)) + Int(mb16(b, q + 4)) <= long else { return false }
+            q += long
+        }
+        return true
+    }
+
+    /// A quick look in place of `isWhole`, for every picture while they are being found: the head, the table of the slices, and the
+    /// last slice only.  A picture whose end was overwritten by something else - a hole, or another recording that goes on in the
+    /// middle of it - does not pass (the last slice then starts with bytes that are no lengths: 1 in 10,000 pass by chance).
+    /// `read`: up to so many bytes of the picture, from this byte of it on.
+    static func endsWhole(_ n: Int, _ read: (Int, Int) throws -> [UInt8]) rethrows -> Bool {
+        let h = try read(0, 36)
+        guard n >= 36, h.count == 36, let head = ProResHead(h, 0), head.bytes == n else { return false }
+        guard (h[20] >> 2) & 3 == 0 else { return true }                        // two fields: not looked at
+        let least = h[25] & 15 == 0 ? 6 : 8
+        let p = 8 + head.header
+        guard p + 8 <= n else { return false }
+        let ph = try read(p, 8)
+        guard ph.count == 8, ph[0] >> 3 >= 8 else { return false }
+        let table = p + Int(ph[0] >> 3), size = Int(mb32(ph, 1)), slices = Int(mb16(ph, 5))
+        var q = table + 2 * slices
+        guard slices > 0, size <= n - p, q - p <= size else { return false }
+        let t = try read(table, 2 * slices)
+        guard t.count == 2 * slices else { return false }
+        let stop = p + size
+        var long = 0
+        for k in 0 ..< slices {
+            q += long
+            long = Int(mb16(t, 2 * k))
+            guard long >= least, q + long <= stop else { return false }
+        }
+        let s = try read(q, 6)
+        guard s.count == 6 else { return false }
+        let front = Int(s[0] >> 3)
+        return (least ... long).contains(front) && (1 ... 224).contains(s[1]) && front + Int(mb16(s, 2)) + Int(mb16(s, 4)) <= long
+    }
 
     /// units per second, and how many of them one picture lasts
     var rate: (scale: Int, time: Int)? {
@@ -432,6 +605,14 @@ struct RecordingProfile {
         var sound: AACFrames?
         /// a piece of sound is written so many seconds after the picture of its moment
         var late = 0.0
+        /// so many seconds the camera's clock goes on from one picture to the next
+        var step: Double?
+
+        /// the usual step of the clock, from the clocks of pictures in their order
+        static func step(_ clocks: [Double]) -> Double? {
+            let all = zip(clocks, clocks.dropFirst()).map { $1 - $0 }.filter { $0 > 0 }.sorted()
+            return all.count < 4 ? nil : all[all.count / 2]
+        }
     }
 
     /// iPhone ProRes
@@ -439,10 +620,16 @@ struct RecordingProfile {
         /// everything starts at a multiple of this
         var step: UInt64 = 0
         var first: ProResHead
+        /// the smallest and the largest picture that is believed, and the smallest one of the reference
         var smallest = 0
         var largest = 0
+        var least = 0
         /// the sound tracks in the order of the file, with the bytes of one moment of all channels
         var sounds: [(track: Int, bytes: Int)] = []
+        /// the sound is whole numbers with the high byte last: it can be told from the data of pictures
+        var plain = false
+        /// the same for each of `sounds`
+        var plains: [Bool] = []
         /// the number of moments in one piece is a multiple of this (1: not known), and their largest number
         var grid = 1
         var most = 0
@@ -450,6 +637,8 @@ struct RecordingProfile {
         var others = false
         /// so many moments more than the pictures before them are written with a piece of sound
         var ahead = 0.0
+        /// the most room that other notes take between two pictures
+        var notes: UInt64 = 0
     }
     enum Layout { case groups(Groups), borders(Borders) }
 
@@ -577,6 +766,9 @@ struct RecordingProfile {
             }
             guard Double(good) >= 0.99 * Double(seen.count) else { throw other }
             g.notes.append(note)
+            if g.notes.count == 1 {
+                g.step = Groups.step(try seen.compactMap { s in try r.at(s.at, s.bytes).flatMap { Notes.clock(r.buf, $0, $0 + s.bytes)?.seconds } })
+            }
         }
 
         // how many parts a picture has
@@ -632,11 +824,12 @@ struct RecordingProfile {
         var step = 0
         for p in pieces { step = gcd(step, Int(clamping: p.offset)) }
         guard step & -step >= 4096 else { throw RebuildError(.layout, "这种视频不是这样排的，这个办法修不了。") }
-        guard let head = ProResHead(try f.read(start.offset, 24), 0) else { throw other }
+        guard let head = ProResHead(try f.read(start.offset, ProResHead.length), 0) else { throw other }
         // (the power of two in it: a short clip may have a common multiple beyond the real step only by chance)
         var b = Borders(step: UInt64(min(step & -step, 1 << 20)), first: head)
         let vs = tracks[v].samples
-        b.smallest = Int((vs.sizes.min() ?? UInt32(clamping: vs.frameBytes)) / 4)
+        b.least = Int(vs.sizes.min() ?? UInt32(clamping: vs.frameBytes))
+        b.smallest = b.least / 256                          // (a black picture takes 1/50 of a bright one)
         b.largest = min(Int(vs.sizes.max() ?? UInt32(clamping: vs.frameBytes)) * 3, 1 << 30)
         b.others = tracks.indices.contains { t in t != v && !sounds.contains(t) && tracks[t].samples.count > 1 }
         let inOrder = sounds.sorted { (tracks[$0].samples.chunks.first?.offset ?? 0) < (tracks[$1].samples.chunks.first?.offset ?? 0) }
@@ -653,6 +846,9 @@ struct RecordingProfile {
             let grid = usual.reduce(0, gcd)
             b.grid = grid >= 64 ? grid : 1
             b.most = counts.max() ?? 0
+            func isPlain(_ e: [UInt8]) -> Bool { e.count >= 64 && mb32(e, 4) == BoxType("lpcm").code && mb16(e, 16) == 2 && mb32(e, 60) & 3 == 0 }
+            b.plain = isPlain(tracks[a].entry)
+            b.plains = b.sounds.map { isPlain(tracks[$0.track].entry) }
             let perPicture = Double(time) / Double(tracks[v].timescale) * Double(tracks[a].timescale)
             var pictures = 0, written = 0
             var seen: [Double] = []
@@ -661,6 +857,10 @@ struct RecordingProfile {
                 if p.track == a { written += p.count; seen.append(Double(written) - Double(pictures) * perPicture) }
             }
             b.ahead = median(seen)
+        }
+        var notes: UInt64 = 0
+        for p in pieces {
+            if p.track == v { b.notes = max(b.notes, notes); notes = 0 } else if !sounds.contains(p.track) { notes += (p.bytes + b.step - 1) / b.step * b.step }
         }
         return b
     }

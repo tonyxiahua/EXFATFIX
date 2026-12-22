@@ -87,7 +87,7 @@ public struct CheckReport: Codable {
     public var partlyHidden: [String]?
 }
 
-public let ExFATDoctorVersion = "1.4"
+public let ExFATDoctorVersion = "1.4.1"
 
 extension CheckReport {
     static func makeVerdict(r: CheckReport) -> Verdict {

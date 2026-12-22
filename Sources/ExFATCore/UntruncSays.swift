@@ -93,8 +93,9 @@ public enum UntruncSays {
         var st = stat()
         guard fstat(fd, &st) == 0, st.st_size > 0 else { return nil }
         let size = Int64(st.st_size)
-        // the program tells the place with four digits, and half a picture may lie there
-        let from = Int64(Double(size) * min(max(part, 0), 1)) + size / 5000 + (1 << 20)
+        // the program tells the place with four digits, and half a picture may lie there; but the last bytes are always looked at
+        // (less than that megabyte behind the place is not "nothing": at a low bit rate it is seconds)
+        let from = min(Int64(Double(size) * min(max(part, 0), 1)) + size / 5000 + (1 << 20), max(0, size - 4096))
         guard from < size else { return true }
         var pieces: [(Int64, Int64)] = []
         if size - from <= 64 << 20 {

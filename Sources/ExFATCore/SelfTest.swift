@@ -1,6 +1,7 @@
 import Foundation
 import Darwin
 import AVFoundation
+import VideoToolbox
 import CoreGraphics
 import ImageIO
 import CryptoKit
@@ -676,7 +677,7 @@ public final class SelfTest {
         try SampleFiles.movie(p("参照.mp4"), mp4: true, seconds: 2)
         try SampleFiles.movie(p("原片.mp4"), mp4: true, seconds: 4, seed: 9)
         let take = try Data(contentsOf: URL(fileURLWithPath: p("原片.mp4")))
-        let cut = take.count * 6 / 10
+        let cut = try SampleFiles.cutPlace(p("原片.mp4"), near: take.count * 6 / 10)
         try take.prefix(cut).write(to: URL(fileURLWithPath: p("断掉的.mp4")))
         let there = try SampleFiles.frames(p("原片.mp4"), before: cut)
         var checks: [TestScene.Check] = []
@@ -802,6 +803,26 @@ extension TestScene {
 enum SampleFiles {
     struct Failed: Error, CustomStringConvertible { let description: String }
 
+    /// A place to cut this video at: where the first picture behind `near` begins.  (Cut inside a picture, the old way keeps
+    /// what it can make out of the torn one - a first small piece, or some of its slices - as the last picture of the repaired
+    /// video, which then has "1 error" at its end; or it keeps nothing.  Which of the two depended on how the Mac's encoder
+    /// had made that picture, and that is not the same when another program is encoding video, too.)
+    static func cutPlace(_ path: String, near: Int) throws -> Int {
+        guard let m = try MovieIndex.of(try MediaFile(path: path)), let t = m.tracks.first(where: { $0.handler == "vide" }) else {
+            throw Failed(description: "读不了测试视频")
+        }
+        let s = t.samples
+        var place: Int?
+        s.eachChunk { c, first, _ in
+            var at = Int(c.offset)
+            for k in first ..< first + c.count {
+                if place == nil, at >= near { place = at }
+                at += s.sizes.isEmpty ? s.frameBytes : Int(s.sizes[k])
+            }
+        }
+        return place ?? near
+    }
+
     /// How many pictures of this video lie completely before this byte of the file.
     static func frames(_ path: String, before end: Int) throws -> Int {
         let asset = AVURLAsset(url: URL(fileURLWithPath: path))
@@ -823,7 +844,7 @@ enum SampleFiles {
     /// A short clip, picture only (all its data is then one block a deep check can look inside).  Busy pictures, so every
     /// frame takes room (H.264: about 1 MB a second).  `inOrder`: the pictures are stored in the order they are shown.
     static func movie(_ path: String, mp4: Bool, seconds: Int, seed: UInt64 = 42, codec: AVVideoCodecType = .h264, width w: Int = 1280, height h: Int = 720,
-                      inOrder: Bool = false) throws {
+                      inOrder: Bool = false, steady: Bool = false) throws {
         let fps: Int32 = 30
         let writer = try AVAssetWriter(outputURL: URL(fileURLWithPath: path), fileType: mp4 ? .mp4 : .mov)
         var settings: [String: Any] = [AVVideoCodecKey: codec, AVVideoWidthKey: w, AVVideoHeightKey: h]
@@ -831,6 +852,12 @@ enum SampleFiles {
             var how: [String: Any] = [AVVideoAverageBitRateKey: 8_000_000 * w * h / (1280 * 720), AVVideoMaxKeyFrameIntervalKey: 30]
             if inOrder { how[AVVideoAllowFrameReorderingKey] = false }
             settings[AVVideoCompressionPropertiesKey] = how
+            if steady {
+                // The software encoder: the same pictures give the same bytes every time.  The chip's encoder does that only
+                // while nothing else uses it - with another program exporting video, the pictures came out in other sizes.
+                settings[AVVideoEncoderSpecificationKey] = [kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder as String: false]
+                if !writer.canApply(outputSettings: settings, forMediaType: .video) { settings[AVVideoEncoderSpecificationKey] = nil }
+            }
         }
         guard writer.canApply(outputSettings: settings, forMediaType: .video) else { throw Failed(description: "这台 Mac 写不了这种测试视频（\(codec.rawValue)）") }
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)

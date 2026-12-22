@@ -2,7 +2,7 @@
 
 把这次大硬盘抢救用到的方法整理成可以重复使用的软件和流程。
 
-- **普通用户**：用 `dist/exFAT硬盘医生-1.4.dmg`（或 `.zip`），照 `docs/SOP.md` 做。软件里“帮助 → 使用说明”是同一份内容。
+- **普通用户**：用 `dist/exFAT硬盘医生-1.4.1.dmg`（或 `.zip`），照 `docs/SOP.md` 做。软件里“帮助 → 使用说明”是同一份内容。
 - **技术人员**：下面是项目结构、编译、测试方法，以及抢救时写的各个脚本的索引。
 
 ## 1. 要解决的问题
@@ -30,9 +30,9 @@
 | ├ `Verifier.swift` | 校验：从目标盘重新读一遍拷贝（不用内存里的），与拷贝清单逐个比对 |
 | ├ `Extractor.swift` | 读出：按真实视角从原始设备读出 Mac 看不到的文件（含碎片文件、只写了一部分的文件）。`--hidden-only`：不看拷贝的清单，只读 Mac 看不到的（软件在拷贝之前先跑这一段） |
 | ├ `UntruncSays.swift` | 听懂 untrunc 的输出：读不了、写不了、停在哪里、哪里是空白 |
-| ├ `IndexRebuild.swift`、`IndexRebuildRun.swift` | 重建索引：给截断的 DJI、iPhone 视频找回画面和声音，写一份新索引（untrunc 修不了它们）。三种找法写在第一个文件开头：自带的备用索引、DJI 每一帧前面的记录、ProRes 的 16 KB 边界。画面和声音原样拷过去，不重新编码 |
+| ├ `IndexRebuild.swift`、`IndexRebuildRun.swift` | 重建索引：给截断的 DJI、iPhone 视频找回画面和声音，写一份新索引（untrunc 修不了它们）。三种找法写在第一个文件开头：自带的备用索引、DJI 每一帧前面的记录、ProRes 的 16 KB 边界。画面和声音原样拷过去，不重新编码。只放这段录像自己的画面和声音：后面接着的另一段录像、被清空的地方、认不出来的声音都不放进新文件，而是数出来写进结果（`RebuildReport`）。算不算“修好了”只有一条规则（`hasLoss`、`onlyTail`），页面、命令行和退出代码都用它 |
 | ├ `MovieIndex.swift`、`AACFrames.swift` | 读写 MP4 / MOV 的索引（`moov`，以及 iPhone 录制时留在文件里的 `hoov`、`moof`）；在一串字节里切出一段段 AAC 声音 |
-| ├ `ClipLook.swift` | 看一眼坏视频：是不是 DJI 或 iPhone 的、多大、多少帧、有没有备用索引；在它旁边找一段设置一样的参照视频 |
+| ├ `ClipLook.swift` | 看一眼坏视频：是不是 DJI 或 iPhone 的、画面多大、每秒多少帧（DJI 和 iPhone 的 ProRes 才看得出来；iPhone 的普通视频只看得出有没有备用索引）、有没有备用索引（开头坏了也找）；在它旁边找一段设置一样的参照视频（先找有声音、拿法一样的） |
 | ├ `MediaCheck.swift` | 检查文件是否完好：按格式核对视频、照片、录音、文档；“彻底”时逐字节找被抹成 0 的段落和写进文件里的 exFAT 目录项 |
 | ├ `TestScene.swift`、`SelfTest.swift`、`SelfTestCopy.swift`、`SelfTestRebuild.swift`、`SampleRecordings.swift` | 自检：自己写出一个 16 TiB 以上的 exFAT 测试盘（APFS 上的稀疏文件，直接读，不装载）和各种坏法的测试文件，跑一遍体检、读出、拷贝（含断开、坏点、写坏、写满、中途停止）、核对、文件检查和修视频，逐项打分。`SampleRecordings.swift` 用现录的几秒画面和声音，排成 DJI 和 iPhone 的文件那样，所以不需要真素材 |
 | └ `Pacer.swift`、`Hash.swift`、`Volumes.swift` | 速度控制、SHA-256、列出已装载的盘并判断风险 |
@@ -84,7 +84,7 @@ FFmpeg 只编译解码、解析和读取文件的部分（LGPL，不含 GPL 部�
 
 ## 4. 测试
 
-**自检**（最快，不装载任何东西、不用 sudo）：`exfat-doctor selftest --work 一个空文件夹 --json 结果.json`，309 项应全部通过；工作文件夹要在 APFS 上。软件里的“自检”页运行的就是它。下面是更完整的测试。
+**自检**（最快，不装载任何东西、不用 sudo）：`exfat-doctor selftest --work 一个空文件夹 --json 结果.json`，386 项应全部通过；工作文件夹要在 APFS 上。软件里的“自检”页运行的就是它。下面是更完整的测试。
 
 **体检和读出**（不用装载任何东西）：
 
@@ -110,7 +110,7 @@ python3 Tests/fixtures/make_test_image.py score-extract out expected.json       
 
 **专家工具箱**：在项目文件夹里运行 `python3 -I -B Toolbox/scripts/rescue_paths.py`，列出当前设置、有风险的盘和找到的小程序；测试脚本见 `Toolbox/工具索引.md` 的“测试”一组。
 
-**把每一步都弄坏的测试**（改过拷贝、校验、体检、读出的代码之后要跑）：不在项目里，在 `<工作盘>/_rescue_work/logs/copier_fix_1211/fix2/mine/`，每个脚本开头有说明。`sweeps.sh`：让每一次读、列、写轮流出错；`machine/`：随机地改、拔、杀掉程序，再由另一个独立写的程序核对；`t_cases/new/`：一个个写好的场景；`pytests/`：Python 版拷贝工具（`Toolbox/scripts/rescue_copy.py`）的 147 个场景；`outage/real_sw.py`：拷贝中途真的把磁盘映像拔掉；`outage/rehearse.py`：拿真实的文件夹拷一遍，和以前的校验值比；`app/pages/`：1.3 的硬盘页的场景。1.4 的在 `<工作盘>/_rescue_work/logs/newui_v14/pages/scripts/`：`all.sh 文件夹` 编好测试，把 200 多个场景各走一遍（拔盘、改名、退出再打开、拒绝输密码……都是假的盘），也对每一页查几条规矩：标题不能说得比知道的多，一页只有一个蓝按钮，拷完以后能再试、能换地方。`walks.sh 文件夹 1 400`：随机乱点 400 次（拔盘、改名、抹盘、写满、读坏、关掉软件……），每一步都拿页面上的话和盘上真有的文件对一遍。`story/`：在真的窗口里用鼠标从头点到尾：`build.sh 项目 文件夹` 编一份带测试代码的软件，`story.sh` 照剧本点（`whole.txt` 从体检点到换格式；`list.txt` 问题清单；`hollow.txt`、`closed.txt` 打不开的文件夹）。盘是编出来的，密码由替身回答；点的时候窗口会出现在屏幕上。
+**把每一步都弄坏的测试**（改过拷贝、校验、体检、读出的代码之后要跑）：不在项目里，在 `<工作盘>/_rescue_work/logs/copier_fix_1211/fix2/mine/`，每个脚本开头有说明。`sweeps.sh`：让每一次读、列、写轮流出错；`machine/`：随机地改、拔、杀掉程序，再由另一个独立写的程序核对；`t_cases/new/`：一个个写好的场景；`pytests/`：Python 版拷贝工具（`Toolbox/scripts/rescue_copy.py`）的 147 个场景；`outage/real_sw.py`：拷贝中途真的把磁盘映像拔掉；`outage/rehearse.py`：拿真实的文件夹拷一遍，和以前的校验值比；`app/pages/`：1.3 的硬盘页的场景。1.4 的在 `/Volumes/Rescue/_rescue_work/logs/newui_v14/pages/scripts/`：`all.sh 文件夹` 编好测试，把 200 多个场景各走一遍（拔盘、改名、退出再打开、拒绝输密码……都是假的盘），也对每一页查几条规矩：标题不能说得比知道的多，一页只有一个蓝按钮，拷完以后能再试、能换地方。`walks.sh 文件夹 1 400`：随机乱点 400 次（拔盘、改名、抹盘、写满、读坏、关掉软件……），每一步都拿页面上的话和盘上真有的文件对一遍。`story/`：在真的窗口里用鼠标从头点到尾：`build.sh 项目 文件夹` 编一份带测试代码的软件，`story.sh` 照剧本点（`whole.txt` 从体检点到换格式；`list.txt` 问题清单；`hollow.txt`、`closed.txt` 打不开的文件夹）。盘是编出来的，密码由替身回答；点的时候窗口会出现在屏幕上。
 
 **还没做的**：请人用真的坏盘把软件从头点到尾（输密码的窗口也在内）。用真实的 macOS exFAT 驱动在测试映像上复现（`--mode live`：装载映像，让 Mac 自己在 16 TiB 之后建文件夹，再体检）。做的时候不要接着别的大 exFAT 盘：所有 exFAT 盘用的是同一个系统进程。
 

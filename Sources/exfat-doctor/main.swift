@@ -45,6 +45,8 @@ exfat-doctor \(ExFATDoctorVersion) - check exFAT disks larger than 16 TiB for th
         camera with the same settings; not needed when an iPhone left a spare index inside.  --piece: BROKEN comes out of
         the middle of a recording (--start: look from this byte on).  --time: when it was made, in seconds since 1970.
         --sound-ahead: iPhone ProRes pieces: the sound starts so many milliseconds before the picture.
+        Ends with 0 only when nothing is missing; 1: a part could not be found again, or belongs to another recording
+        (the lines below the first one say which); 2: nothing written; 3: stopped.
   exfat-doctor clip-info VIDEO... [--reference VIDEO] [--json]
         what the data of a DJI or iPhone recording says about camera, size and rate (also when the index is missing), and
         whether there is a spare index inside.  --reference: also tries on a few seconds whether rebuild-index would get
@@ -194,6 +196,63 @@ func watchStopFile(_ path: String?, _ app: String?, exitAtOnce: Bool) {
             Thread.sleep(forTimeInterval: 0.5)
         }
     }
+}
+
+/// What rebuild-index says below its first line: what is missing from the new file, and what it left out.
+func rebuildNotes(_ r: RebuildReport, broken: String) -> [String] {
+    var out: [String] = []
+    let told = RebuildReport.worthTelling
+    if r.lostAtStart > 0 {
+        // (however little: a recording that was only cut loses nothing at its start)
+        out.append("开头" + (r.lostAtStart < 0.05 ? "有不到 0.1 秒" : String(format: "约 %.1f 秒", r.lostAtStart)) + "没能找回"
+                   + (r.startUnsure ? "；后面接着的也可能是另一段视频" : ""))
+    }
+    if r.notCompared {
+        out.append("这段视频自己说不出是怎么拍的（开头坏了，或者是取出来的一段），没法和参照视频核对：参照的画面大小、帧率、编码、拿法要是不完全一样，修出来的画面会不对。")
+    }
+    for g in r.gaps {
+        // (one lost picture is not "0.0 seconds")
+        out.append(String(format: "新文件 %.1f 秒处：原来这里", g.at) + (g.lost < 0.05 ? "有不到 0.1 秒" : String(format: "约有 %.1f 秒", g.lost)) + "认不出来"
+                   + (g.unsure ? "；后面接着的也可能是另一段视频" : ""))
+    }
+    if r.lostAtEnd >= told {
+        let again = "原盘还在的话，重新拷一次再修。"
+        if r.tailIsEmpty { out.append(String(format: "后面约 %.1f 秒是空的，没有画面可修。", r.lostAtEnd) + again) } else {
+            out.append(String(format: "结尾约 %.1f 秒没能找回", r.lostAtEnd)
+                       + (r.emptyTail >= told ? String(format: "，其中约 %.1f 秒是空的，没有画面可修。", r.emptyTail) + again : ""))
+        }
+    }
+    if !r.others.isEmpty {
+        out.append(r.tookLongest ? "这个文件的开头坏了，里面有不止一段视频：修出来的是最长的那一段，别的没有放进来。"
+                                 : "后面接着的是盘上另一段视频，没有放进来。这个文件里有两段不同的视频，修出来的是从头开始的那一段。")
+        for o in r.others {
+            out.append(String(format: "  另一段约 %.1f 秒，从第 \(o.at) 字节起。要取它：exfat-doctor rebuild-index \(broken) 新文件 --reference 参照视频 --piece --start \(o.at)", o.seconds))
+        }
+    }
+    if r.badPictures > 0 {
+        out.append("有 \(r.badPictures) 帧画面是坏的" + (r.badAt.map { String(format: "，第一帧在 %.1f 秒", $0) } ?? "") + "：那里会花屏")
+    }
+    if r.otherSound {
+        // (ProRes: what lies between two pictures is read by the sound; without it a small picture that is missing there is not seen)
+        out.append("参照视频的声音格式和这段不一样（或者没有声音），所以只修了画面"
+                   + (r.method == .groups ? "：换一段同样设置、有声音的" : "，中间要是少了一两帧也不一定看得出来：换一段用同一个 App、同样设置拍的") + "参照视频再试。")
+    } else if r.badSound > 0 {
+        out.append(r.sound == nil ? "声音没认出来，只有画面" : "有 \(r.badSound) 小处认不出来：少了一两帧画面，或者一小段声音")
+    }
+    if r.blankSound > 0 {
+        // (zeros play as silence, without any error: nothing but these lines says so)
+        let many = r.blankSound > 1, long = r.blankSoundSeconds < 0.05 ? "不到 0.1 秒" : String(format: "约 %.1f 秒", r.blankSoundSeconds)
+        out.append("声音有 \(r.blankSound) 处是空的（\(many ? "一共" : "")\(long)）" + (r.blankSoundAt.map { String(format: many ? "，第一处在 %.1f 秒" : "，在 %.1f 秒处", $0) } ?? "")
+                   + "：那里听不到声音。原盘还在的话，重新拷一次再修。")
+    }
+    if let off = r.soundOff { out.append(String(format: "声音比画面\(off > 0 ? "长" : "短") %.1f 秒，对不上：声音和画面可能不同步", abs(off))) }
+    // (no loss: it was never written)
+    if r.silentEnd >= told, r.sound != nil, r.soundOff == nil, r.badSound == 0 {
+        out.append(String(format: "最后约 %.1f 秒的画面没有声音：断的时候这一小段的声音还没写完，不是修坏的", r.silentEnd))
+    }
+    for s in r.stills { out.append(String(format: "%.1f 秒处画面停了 %.1f 秒，声音照常：录的时候停顿过，不是修坏的", s.at, s.seconds)) }
+    if r.onlyTail { out.append("只差结尾这一点；原视频先别删。") }
+    return out
 }
 
 func parseOwner(_ o: String?) -> Owner? {
@@ -522,7 +581,12 @@ case "rebuild-index":
     let p = places(2 ... 2)
     keepAwake()
     refuse(largeExFAT: [p[1]])
-    endSoonAfterStop { if json { emit(["event": "error", "reason": "stopped", "message": "已停止。", "code": 0]) } }
+    // (a write that hangs in a dying disk: the half file cannot be taken away from here without hanging, too)
+    let wasThere = FileManager.default.fileExists(atPath: p[1])
+    endSoonAfterStop {
+        if json { emit(["event": "error", "reason": "stopped", "message": "已停止。", "code": 0]); return }
+        say("\n已停止。" + (!wasThere && FileManager.default.fileExists(atPath: p[1]) ? "没写完的文件留在 \(p[1])，可以删掉。" : "") + "\n")
+    }
     do {
         let r = try IndexRebuild(broken: p[0], reference: reference, output: p[1], options: o, stop: stopFlag) { phase, part in
             if json { emit(["event": "progress", "phase": phase.rawValue, "part": part]) }
@@ -534,13 +598,12 @@ case "rebuild-index":
             emit(d)
         } else {
             say("\n")
-            print("修好了：\(r.codec) \(r.width)×\(r.height)，\(r.pictures) 帧，\(String(format: "%.2f", r.seconds)) 秒" + (r.sound.map { String(format: "，声音 %.2f 秒", $0) } ?? "，没有声音"))
-            if r.lostAtStart >= 0.5 { print(String(format: "开头约 %.1f 秒没能找回", r.lostAtStart)) }
-            for g in r.gaps { print(String(format: "新文件 %.1f 秒处：原来这里约有 %.1f 秒认不出来", g.at, g.lost)) }
-            if r.lostAtEnd >= 0.5 { print(String(format: "结尾约 %.1f 秒没能找回", r.lostAtEnd)) }
-            if r.badSound > 0 { print("有 \(r.badSound) 小段声音认不出来") }
+            // (the same rule as the page: RebuildReport.hasLoss)
+            print((r.hasLoss && !r.onlyTail ? "只修出一部分：" : "修好了：") + "\(r.codec) \(r.width)×\(r.height)，\(r.pictures) 帧，\(String(format: "%.2f", r.seconds)) 秒"
+                  + (r.sound.map { String(format: "，声音 %.2f 秒", $0) } ?? "，没有声音"))
+            for l in rebuildNotes(r, broken: p[0]) { print(l) }
         }
-        exit(r.holes > 0 || r.badSound > 0 || max(r.lostAtStart, r.lostAtEnd) >= 0.5 ? 1 : 0)
+        exit(r.hasLoss ? 1 : 0)
     } catch {
         let e = error as? RebuildError ?? RebuildError(.read, "\(error)")
         if json {
@@ -554,12 +617,25 @@ case "rebuild-index":
 case "clip-info":
     let json = flag("--json"), reference = option("--reference")
     var bad = false
-    for p in places(1 ... 10_000) {
+    let clips = places(1 ... 10_000)
+    // (a read that hangs in a dying disk cannot be interrupted)
+    endSoonAfterStop { }
+    // a reference that is not there would look like one that does not fit
+    if let r = reference { do { _ = try ClipLook.of(r, stop: stopFlag) } catch { die(stopFlag.isSet ? "已停止。" : "参照视频读不出来：\(error)", stopFlag.isSet ? 3 : 2) } }
+    for p in clips {
         do {
+            var st = stat()
+            if stat(p, &st) == 0, st.st_mode & S_IFMT == S_IFREG, st.st_size == 0 {
+                if json { emit(["path": p, "empty": true, "spareIndex": false, "rebuilds": false]) } else { print("\(p)\t是空文件（0 字节），里面什么都没有，修不了") }
+                continue
+            }
             let look = try ClipLook.of(p, stop: stopFlag), h = look.head, own = look.spareIndex
             let works = reference.map { own || IndexRebuild.canTry(p, with: $0, stop: stopFlag) }
+            // (after a stop the answers would be untrue)
+            if stopFlag.isSet { die("已停止。", 3) }
             if json {
                 var d = h.map(encodeDict) ?? [:]
+                if h?.hevc == true { d["bits"] = nil }
                 d["path"] = p; d["spareIndex"] = own; d["rebuilds"] = look.rebuilds
                 if let works { d["worksWithReference"] = works }
                 emit(d)
@@ -568,7 +644,7 @@ case "clip-info":
                 if let h {
                     say = [h.camera ?? (h.kind == .dji ? "DJI" : "ProRes"), "\(h.width)×\(h.height)"]
                     if let r = h.rate { say.append(String(format: "%g 帧", r)) }
-                    if let b = h.bits { say.append("\(b) 位") }
+                    if let b = h.bits, h.hevc != true { say.append("\(b) 位") }
                     if let x = h.hevc { say.append(x ? "H.265" : "H.264") }
                 }
                 if own { say.append("里面有备用索引") }
@@ -576,6 +652,7 @@ case "clip-info":
                 print("\(p)\t" + (say.isEmpty ? "看不出来" : say.joined(separator: " · ")))
             }
         } catch {
+            if stopFlag.isSet { die("已停止。", 3) }
             bad = true
             if json { emit(["path": p, "error": "\(error)"]) } else { print("\(p)\t读不出来：\(error)") }
         }
